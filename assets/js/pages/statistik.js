@@ -349,8 +349,8 @@
         document.querySelectorAll(".period-btn").forEach((b) => {
           const active = b.getAttribute("data-period") === period;
           b.className = active
-            ? "period-btn px-3 py-1.5 rounded-lg font-label-md text-label-md bg-surface-container-lowest text-primary shadow-sm font-semibold transition-all whitespace-nowrap"
-            : "period-btn px-3 py-1.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:text-primary transition-all whitespace-nowrap";
+            ? "period-btn px-2 sm:px-3 py-1.5 rounded-lg font-label-sm sm:font-label-md text-label-sm sm:text-label-md text-center justify-center bg-surface-container-lowest text-primary shadow-sm font-bold transition-all whitespace-nowrap"
+            : "period-btn px-2 sm:px-3 py-1.5 rounded-lg font-label-sm sm:font-label-md text-label-sm sm:text-label-md text-center justify-center text-on-surface-variant hover:text-primary transition-all whitespace-nowrap";
         });
         renderCharts(period);
       });

@@ -162,27 +162,29 @@
                 const iconBg = isIncome ? "bg-secondary-container text-on-secondary-container" : "bg-surface-container-high text-primary";
                 const iconName = DuitKu.safeIconName(tx.icon || DuitKu.getCategoryIcon(tx.category, tx.type));
                 return `
-                <div class="flex items-center justify-between p-3.5 hover:bg-surface-container-low/40 transition-colors">
-                  <div class="flex items-center gap-3 min-w-0 flex-1 pr-2">
-                    <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${iconBg}">
-                      <span class="material-symbols-outlined text-[20px]">${iconName}</span>
+                <div class="flex items-center justify-between gap-2 p-3.5 hover:bg-surface-container-low/40 transition-colors">
+                  <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${iconBg}">
+                      <span class="material-symbols-outlined text-[19px]">${iconName}</span>
                     </div>
-                    <div class="min-w-0">
-                      <p class="font-headline-sm text-headline-sm text-on-surface truncate">${DuitKu.escapeHtml(tx.title)}</p>
+                    <div class="min-w-0 flex-1">
+                      <p class="font-label-md text-label-md font-bold text-on-surface truncate leading-snug">${DuitKu.escapeHtml(tx.title)}</p>
                       <div class="flex items-center gap-1.5 mt-0.5 text-label-sm">
-                        <span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-medium">${DuitKu.escapeHtml(tx.category)}</span>
-                        <span class="text-outline">${DuitKu.escapeHtml(tx.time || "12:00")}</span>
+                        <span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-medium truncate max-w-[130px]">${DuitKu.escapeHtml(tx.category)}</span>
+                        <span class="text-outline shrink-0">${DuitKu.escapeHtml(tx.time || "12:00")}</span>
                       </div>
                     </div>
                   </div>
-                  <div class="flex items-center gap-2 shrink-0">
-                    <span class="font-numeric-md text-numeric-md tabular-nums ${amtCls}">${sign}${DuitKu.formatRupiah(tx.amount, false)}</span>
-                    <button data-edit-tx="${DuitKu.escapeHtml(tx.id)}" class="w-8 h-8 rounded-lg flex items-center justify-center text-outline hover:text-primary hover:bg-surface-container" aria-label="Ubah" type="button">
-                      <span class="material-symbols-outlined text-[18px]">edit</span>
-                    </button>
-                    <button data-delete-tx="${DuitKu.escapeHtml(tx.id)}" class="w-8 h-8 rounded-lg flex items-center justify-center text-outline hover:text-error hover:bg-error-container/40" aria-label="Hapus" type="button">
-                      <span class="material-symbols-outlined text-[18px]">delete</span>
-                    </button>
+                  <div class="flex flex-col items-end shrink-0 gap-1">
+                    <span class="font-label-md text-label-md tabular-nums ${amtCls}">${sign}${DuitKu.formatRupiah(tx.amount, false)}</span>
+                    <div class="flex items-center gap-0.5">
+                      <button data-edit-tx="${DuitKu.escapeHtml(tx.id)}" class="w-7 h-7 rounded-md flex items-center justify-center text-outline hover:text-primary hover:bg-surface-container" aria-label="Ubah" type="button">
+                        <span class="material-symbols-outlined text-[16px]">edit</span>
+                      </button>
+                      <button data-delete-tx="${DuitKu.escapeHtml(tx.id)}" class="w-7 h-7 rounded-md flex items-center justify-center text-outline hover:text-error hover:bg-error-container/40" aria-label="Hapus" type="button">
+                        <span class="material-symbols-outlined text-[16px]">delete</span>
+                      </button>
+                    </div>
                   </div>
                 </div>`;
               })
@@ -356,6 +358,23 @@
     }
   }
 
+  function syncQuickFilterHighlights() {
+    document.querySelectorAll(".type-filter-btn").forEach((btn) => {
+      const active = btn.getAttribute("data-type-filter") === filterType;
+      btn.className = active
+        ? "type-filter-btn px-2.5 sm:px-4 py-2 lg:py-1.5 rounded-lg font-label-md text-label-md text-center justify-center bg-surface-container-lowest text-primary font-bold shadow-sm transition-all"
+        : "type-filter-btn px-2.5 sm:px-4 py-2 lg:py-1.5 rounded-lg font-label-md text-label-md text-center justify-center text-on-surface-variant hover:text-primary transition-all";
+    });
+
+    document.querySelectorAll(".quick-cat-chip").forEach((chip) => {
+      const chipCat = (chip.getAttribute("data-quick-cat") || "").toLowerCase();
+      const active = filterCategory !== "all" && filterCategory.toLowerCase() === chipCat;
+      chip.className = active
+        ? "quick-cat-chip inline-flex items-center justify-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-primary-container text-on-primary font-label-sm text-label-sm font-bold shadow-sm transition-all whitespace-nowrap"
+        : "quick-cat-chip inline-flex items-center justify-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm font-semibold hover:bg-secondary-container hover:text-primary transition-all whitespace-nowrap";
+    });
+  }
+
   function resetAllFilters() {
     filterType = "all";
     filterCategory = "all";
@@ -365,12 +384,7 @@
     document.getElementById("category-select").value = "all";
     document.getElementById("wallet-select").value = "all";
     document.getElementById("clear-search-btn").classList.add("hidden");
-    document.querySelectorAll(".type-filter-btn").forEach((btn) => {
-      const active = btn.getAttribute("data-type-filter") === "all";
-      btn.className = active
-        ? "type-filter-btn px-3.5 py-1.5 rounded-lg font-label-md text-label-md bg-surface-container-lowest text-primary font-bold shadow-sm transition-all"
-        : "type-filter-btn px-3.5 py-1.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:text-primary transition-all";
-    });
+    syncQuickFilterHighlights();
     renderTransactionsPage();
   }
 
@@ -440,6 +454,7 @@
 
     document.getElementById("category-select").addEventListener("change", (e) => {
       filterCategory = e.target.value;
+      syncQuickFilterHighlights();
       renderTransactionsPage();
     });
 
@@ -451,17 +466,16 @@
     document.querySelectorAll(".type-filter-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         filterType = btn.getAttribute("data-type-filter");
-        document.querySelectorAll(".type-filter-btn").forEach((b) => {
-          b.className = "type-filter-btn px-3.5 py-1.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:text-primary transition-all";
-        });
-        btn.className = "type-filter-btn px-3.5 py-1.5 rounded-lg font-label-md text-label-md bg-surface-container-lowest text-primary font-bold shadow-sm transition-all";
+        syncQuickFilterHighlights();
         renderTransactionsPage();
       });
     });
 
     document.querySelectorAll("[data-quick-cat]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        filterCategory = btn.getAttribute("data-quick-cat");
+        const chosen = btn.getAttribute("data-quick-cat");
+        filterCategory = filterCategory.toLowerCase() === chosen.toLowerCase() ? "all" : chosen;
+        syncQuickFilterHighlights();
         renderTransactionsPage();
       });
     });

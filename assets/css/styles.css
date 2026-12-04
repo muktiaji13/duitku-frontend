@@ -34,6 +34,54 @@ canvas {
   touch-action: pan-y !important;
 }
 
+/* Consistent Typography Scale Fallbacks Across Mobile & Offline Cordova */
+.font-headline-lg-mobile {
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.font-numeric-display-mobile {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.font-headline-sm {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 700;
+}
+
+.font-headline-md {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 700;
+}
+
+@media (min-width: 1024px) {
+  .lg\:font-headline-lg {
+    font-size: 28px;
+    line-height: 36px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .lg\:font-headline-xl {
+    font-size: 34px;
+    line-height: 42px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+  .lg\:font-numeric-display {
+    font-size: 32px;
+    line-height: 40px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+}
+
 main > :first-child {
   margin-top: 0 !important;
 }

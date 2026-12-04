@@ -43,8 +43,8 @@
           <!-- 2. Nominal Display & Quick Pills -->
           <div class="bg-surface-container-lowest rounded-xl p-space-md lg:p-space-lg shadow-sm flex flex-col gap-space-md">
             <div class="flex items-center justify-between">
-              <label class="font-label-md text-label-md text-on-surface-variant" for="amountInput">Nominal Transaksi <span class="text-error">*</span></label>
-              <span id="typeBadgeIndicator" class="font-label-sm text-label-sm px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container font-semibold">Pengeluaran</span>
+              <label class="font-label-md text-label-md text-primary font-bold" for="amountInput">Nominal Transaksi <span class="text-error">*</span></label>
+              <span id="typeBadgeIndicator" class="font-label-sm text-label-sm px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container font-bold">Pengeluaran</span>
             </div>
             <div data-field-group>
               <div data-field-box class="relative flex items-center bg-surface-container-low rounded-xl px-space-md py-space-sm focus-within:ring-2 focus-within:ring-primary transition-all">
@@ -69,7 +69,7 @@
           <!-- 3. Category Selector Grid -->
           <div class="bg-surface-container-lowest rounded-xl p-space-md lg:p-space-lg shadow-sm flex flex-col gap-space-sm" data-field-group>
             <div class="flex items-center justify-between">
-              <label class="font-label-md text-label-md text-on-surface-variant">Pilih Kategori <span class="text-error">*</span></label>
+              <label class="font-label-md text-label-md text-primary font-bold">Pilih Kategori <span class="text-error">*</span></label>
               <span id="selectedCategoryName" class="font-label-sm text-label-sm text-primary font-semibold">Pilih salah satu</span>
             </div>
 
@@ -140,14 +140,14 @@
           </div>
 
           <!-- 4. Wallet, Date & Details -->
-          <div class="bg-surface-container-lowest rounded-xl p-space-md lg:p-space-lg shadow-sm grid grid-cols-1 sm:grid-cols-2 gap-space-md">
-            <div class="flex flex-col" data-field-group>
-              <label class="font-label-md text-label-md text-on-surface-variant flex items-center gap-1.5 mb-1.5" for="walletInput">
-                <span class="material-symbols-outlined text-[18px]">account_balance_wallet</span>
-                <span>Akun / Dompet</span>
+          <div class="bg-surface-container-lowest rounded-xl p-space-md lg:p-space-lg shadow-sm grid grid-cols-2 gap-3 sm:gap-space-md">
+            <div class="flex flex-col min-w-0" data-field-group>
+              <label class="font-label-sm sm:font-label-md text-label-sm sm:text-label-md text-primary font-bold flex items-center gap-1 mb-1.5" for="walletInput">
+                <span class="material-symbols-outlined text-[16px] sm:text-[18px]">account_balance_wallet</span>
+                <span class="truncate">Akun / Dompet</span>
               </label>
-              <div data-field-box class="bg-surface-container-low rounded-xl px-space-md py-2.5">
-                <select id="walletInput" class="w-full bg-transparent font-body-md text-body-md text-on-surface font-medium focus:outline-none">
+              <div data-field-box class="relative bg-surface-container-low rounded-xl pl-3 pr-7 py-2.5">
+                <select id="walletInput" class="w-full appearance-none bg-transparent font-body-sm sm:font-body-md text-body-sm sm:text-body-md text-on-surface font-semibold focus:outline-none truncate">
                   <option value="GoPay e-Wallet">GoPay e-Wallet</option>
                   <option value="Bank BCA">Bank BCA</option>
                   <option value="Bank Mandiri">Bank Mandiri</option>
@@ -156,19 +156,20 @@
                   <option value="OVO">OVO</option>
                   <option value="Tunai / Dompet Utama">Tunai / Dompet Utama</option>
                 </select>
+                <span class="material-symbols-outlined pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]">expand_more</span>
               </div>
             </div>
-            <div class="flex flex-col" data-field-group>
-              <label class="font-label-md text-label-md text-on-surface-variant flex items-center gap-1.5 mb-1.5" for="dateInput">
-                <span class="material-symbols-outlined text-[18px]">calendar_today</span>
-                <span>Tanggal Transaksi <span class="text-error">*</span></span>
+            <div class="flex flex-col min-w-0" data-field-group>
+              <label class="font-label-sm sm:font-label-md text-label-sm sm:text-label-md text-primary font-bold flex items-center gap-1 mb-1.5" for="dateInput">
+                <span class="material-symbols-outlined text-[16px] sm:text-[18px]">calendar_today</span>
+                <span class="truncate">Tanggal <span class="text-error">*</span></span>
               </label>
-              <div data-field-box class="bg-surface-container-low rounded-xl px-space-md py-2.5">
-                <input id="dateInput" class="w-full bg-transparent font-body-md text-body-md text-on-surface font-medium focus:outline-none" type="date" />
+              <div data-field-box class="bg-surface-container-low rounded-xl px-3 py-2.5">
+                <input id="dateInput" class="w-full bg-transparent font-body-sm sm:font-body-md text-body-sm sm:text-body-md text-on-surface font-semibold focus:outline-none" type="date" />
               </div>
             </div>
-            <div class="flex flex-col sm:col-span-2" data-field-group>
-              <label class="font-label-md text-label-md text-on-surface-variant flex items-center gap-1.5 mb-1.5" for="descInput">
+            <div class="flex flex-col col-span-2" data-field-group>
+              <label class="font-label-sm sm:font-label-md text-label-sm sm:text-label-md text-primary font-bold flex items-center gap-1.5 mb-1.5" for="descInput">
                 <span class="material-symbols-outlined text-[18px]">edit_note</span>
                 <span>Catatan / Keterangan</span>
               </label>
@@ -179,11 +180,11 @@
           </div>
 
           <!-- 5. Submit CTA -->
-          <div class="pt-2 flex flex-col sm:flex-row gap-space-sm">
-            <a href="index.html" class="sm:w-40 min-h-[52px] bg-surface-container-lowest text-primary rounded-xl font-label-md text-label-md flex items-center justify-center shadow-sm hover:bg-surface-container transition-colors">
+          <div class="pt-2 grid grid-cols-3 sm:flex gap-2.5 sm:gap-space-sm">
+            <a href="index.html" class="col-span-1 sm:w-40 min-h-[52px] bg-surface-container-lowest text-primary font-bold rounded-xl font-label-md text-label-md flex items-center justify-center shadow-sm hover:bg-surface-container transition-colors">
               Kembali
             </a>
-            <button id="submitBtn" class="flex-1 min-h-[52px] bg-primary-container hover:bg-primary text-on-primary rounded-xl font-headline-sm text-headline-sm flex items-center justify-center gap-2 shadow-lg transition-all duration-200 active:scale-[0.98]" type="submit">
+            <button id="submitBtn" class="col-span-2 flex-1 min-h-[52px] bg-primary-container hover:bg-primary text-on-primary rounded-xl font-headline-sm text-headline-sm font-bold flex items-center justify-center gap-2 shadow-lg transition-all duration-200 active:scale-[0.98]" type="submit">
               <span class="material-symbols-outlined text-[20px]">add_circle</span>
               <span>Simpan Transaksi</span>
             </button>

@@ -356,9 +356,9 @@
     document.querySelectorAll(".budget-period-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".budget-period-btn").forEach((b) => {
-          b.className = "budget-period-btn px-3.5 py-1.5 rounded-full font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-all";
+          b.className = "budget-period-btn px-3 py-1.5 rounded-full font-label-md text-label-md text-center justify-center text-on-surface-variant hover:text-on-surface transition-all";
         });
-        btn.className = "budget-period-btn px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-lowest text-primary shadow-sm font-semibold transition-all";
+        btn.className = "budget-period-btn px-3 py-1.5 rounded-full font-label-md text-label-md text-center justify-center bg-surface-container-lowest text-primary shadow-sm font-bold transition-all";
         periodScale = parseFloat(btn.getAttribute("data-scale") || "1") || 1;
         renderBudgetPage();
         DuitKu.showToast(`Menampilkan proyeksi anggaran ${btn.textContent}.`, "info");

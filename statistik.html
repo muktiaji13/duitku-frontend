@@ -32,11 +32,11 @@
             <p class="font-body-sm lg:font-body-md text-on-surface-variant mt-0.5">Evaluasi tren pemasukan, distribusi pengeluaran, dan rasio tabungan dari data transaksimu.</p>
           </div>
 
-          <div class="inline-flex p-1 bg-surface-container-high rounded-xl self-start lg:self-auto shadow-sm overflow-x-auto max-w-full no-scrollbar">
-            <button data-period="week" class="period-btn px-3 py-1.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:text-primary transition-all whitespace-nowrap" type="button">Pekan Ini</button>
-            <button data-period="this_month" class="period-btn px-3 py-1.5 rounded-lg font-label-md text-label-md bg-surface-container-lowest text-primary shadow-sm font-semibold transition-all whitespace-nowrap" type="button">Bulan Ini</button>
-            <button data-period="last_3_months" class="period-btn px-3 py-1.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:text-primary transition-all whitespace-nowrap" type="button">3 Bulan Terakhir</button>
-            <button data-period="year" class="period-btn px-3 py-1.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:text-primary transition-all whitespace-nowrap" type="button">Tahun Ini</button>
+          <div class="grid grid-cols-4 lg:inline-flex p-1 bg-surface-container-high rounded-xl w-full lg:w-auto shadow-sm gap-0.5">
+            <button data-period="week" class="period-btn px-2 sm:px-3 py-1.5 rounded-lg font-label-sm sm:font-label-md text-label-sm sm:text-label-md text-center justify-center text-on-surface-variant hover:text-primary transition-all whitespace-nowrap" type="button">Pekan Ini</button>
+            <button data-period="this_month" class="period-btn px-2 sm:px-3 py-1.5 rounded-lg font-label-sm sm:font-label-md text-label-sm sm:text-label-md text-center justify-center bg-surface-container-lowest text-primary shadow-sm font-bold transition-all whitespace-nowrap" type="button">Bulan Ini</button>
+            <button data-period="last_3_months" class="period-btn px-2 sm:px-3 py-1.5 rounded-lg font-label-sm sm:font-label-md text-label-sm sm:text-label-md text-center justify-center text-on-surface-variant hover:text-primary transition-all whitespace-nowrap" type="button">3 Bulan</button>
+            <button data-period="year" class="period-btn px-2 sm:px-3 py-1.5 rounded-lg font-label-sm sm:font-label-md text-label-sm sm:text-label-md text-center justify-center text-on-surface-variant hover:text-primary transition-all whitespace-nowrap" type="button">Tahun Ini</button>
           </div>
         </div>
 
@@ -45,7 +45,7 @@
           <div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex flex-col justify-between relative overflow-hidden">
             <div>
               <div class="flex items-center justify-between mb-2">
-                <span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-medium">Rata-rata Harian</span>
+                <span class="font-label-sm text-label-sm uppercase tracking-wider text-primary font-bold">Rata-rata Harian</span>
                 <div class="w-8 h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-secondary">
                   <span class="material-symbols-outlined text-[18px]">calendar_view_day</span>
                 </div>
@@ -67,7 +67,7 @@
           <div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex flex-col justify-between relative overflow-hidden">
             <div>
               <div class="flex items-center justify-between mb-2">
-                <span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-medium">Pengeluaran Terbesar</span>
+                <span class="font-label-sm text-label-sm uppercase tracking-wider text-primary font-bold">Pengeluaran Terbesar</span>
                 <div class="w-8 h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-primary-container">
                   <span class="material-symbols-outlined text-[18px]">category</span>
                 </div>
@@ -84,7 +84,7 @@
           <div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex flex-col justify-between relative overflow-hidden">
             <div>
               <div class="flex items-center justify-between mb-2">
-                <span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-medium">Rasio Tabungan</span>
+                <span class="font-label-sm text-label-sm uppercase tracking-wider text-primary font-bold">Rasio Tabungan</span>
                 <div class="w-8 h-8 rounded-lg bg-secondary-container/40 flex items-center justify-center text-secondary">
                   <span class="material-symbols-outlined text-[18px]">savings</span>
                 </div>
@@ -105,7 +105,7 @@
           <div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex flex-col justify-between relative overflow-hidden">
             <div>
               <div class="flex items-center justify-between mb-2">
-                <span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-medium">Efisiensi Anggaran</span>
+                <span class="font-label-sm text-label-sm uppercase tracking-wider text-primary font-bold">Efisiensi Anggaran</span>
                 <div class="w-8 h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-primary">
                   <span class="material-symbols-outlined text-[18px]">verified</span>
                 </div>

@@ -31,12 +31,12 @@
             <h1 class="font-headline-lg-mobile lg:font-headline-lg text-primary tracking-tight">Riwayat Transaksi &amp; Buku Kas</h1>
             <p class="font-body-sm lg:font-body-md text-on-surface-variant mt-0.5">Pantau, filter, ubah, dan ekspor semua mutasi keuangan harianmu.</p>
           </div>
-          <div class="flex items-center gap-space-sm shrink-0">
-            <button id="btn-export-csv" class="flex items-center gap-space-xs px-3.5 py-2.5 rounded-lg bg-surface-container-lowest text-primary shadow-sm hover:bg-surface-container transition-all" type="button">
+          <div class="grid grid-cols-2 sm:flex items-center gap-2 sm:gap-space-sm w-full md:w-auto shrink-0">
+            <button id="btn-export-csv" class="flex items-center justify-center gap-space-xs px-3.5 py-2.5 rounded-xl bg-surface-container-lowest text-primary font-semibold shadow-sm hover:bg-surface-container transition-all" type="button">
               <span class="material-symbols-outlined text-[18px]">file_download</span>
               <span class="font-label-md text-label-md">Export CSV</span>
             </button>
-            <a href="tambah-transaksi.html" class="flex items-center gap-space-xs px-4 py-2.5 rounded-lg bg-primary-container text-on-primary shadow-md hover:bg-primary transition-all">
+            <a href="tambah-transaksi.html" class="flex items-center justify-center gap-space-xs px-4 py-2.5 rounded-xl bg-primary-container text-on-primary font-semibold shadow-md hover:bg-primary transition-all">
               <span class="material-symbols-outlined text-[18px]">add_circle</span>
               <span class="font-label-md text-label-md">+ Catat Baru</span>
             </a>
@@ -44,88 +44,119 @@
         </div>
 
         <!-- Summary Metric Strip -->
-        <div class="grid grid-cols-2 xl:grid-cols-4 gap-space-sm lg:gap-space-md">
-          <div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex items-center justify-between">
+        <div class="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-space-sm lg:gap-space-md">
+          <div class="bg-surface-container-lowest rounded-xl p-3.5 sm:p-space-md shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <span class="font-label-sm text-label-sm text-on-surface-variant block">Total Mutasi</span>
+              <div class="flex items-center justify-between gap-1.5">
+                <span class="font-label-sm text-label-sm text-primary font-bold uppercase tracking-wider">Total Mutasi</span>
+                <div class="w-8 h-8 sm:hidden rounded-lg bg-surface-container flex items-center justify-center text-primary shrink-0">
+                  <span class="material-symbols-outlined text-[18px]">receipt_long</span>
+                </div>
+              </div>
               <div class="flex items-baseline gap-1.5 mt-1">
                 <span id="stat-count" class="font-headline-md lg:font-headline-lg text-primary font-bold tabular-nums">0</span>
                 <span class="font-body-sm text-body-sm text-on-surface-variant">Transaksi</span>
               </div>
               <span class="font-label-sm text-label-sm text-secondary font-semibold hidden sm:inline-block mt-1">Tersinkronisasi</span>
             </div>
-            <div class="w-10 h-10 lg:w-12 lg:h-12 rounded-xl bg-surface-container flex items-center justify-center text-primary shrink-0">
+            <div class="hidden sm:flex w-10 h-10 lg:w-12 lg:h-12 rounded-xl bg-surface-container items-center justify-center text-primary shrink-0">
               <span class="material-symbols-outlined text-[22px]">receipt_long</span>
             </div>
           </div>
 
-          <div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex items-center justify-between">
-            <div class="min-w-0">
-              <span class="font-label-sm text-label-sm text-on-surface-variant block">Total Pengeluaran</span>
-              <span id="stat-expense" class="font-headline-sm lg:font-headline-lg text-error font-bold tabular-nums block mt-1 truncate">-Rp 0</span>
+          <div class="bg-surface-container-lowest rounded-xl p-3.5 sm:p-space-md shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="min-w-0 w-full sm:w-auto">
+              <div class="flex items-center justify-between gap-1.5">
+                <span class="font-label-sm text-label-sm text-primary font-bold uppercase tracking-wider leading-tight">Total Pengeluaran</span>
+                <div class="w-8 h-8 sm:hidden rounded-lg bg-error-container/40 flex items-center justify-center text-error shrink-0">
+                  <span class="material-symbols-outlined text-[18px]">arrow_outward</span>
+                </div>
+              </div>
+              <span id="stat-expense" class="text-[15px] sm:text-headline-sm lg:font-headline-lg text-error font-bold tabular-nums block mt-1.5 truncate">-Rp 0</span>
               <span id="stat-expense-count" class="font-label-sm text-label-sm text-on-surface-variant hidden sm:inline-block mt-1">0 Pos</span>
             </div>
-            <div class="w-10 h-10 lg:w-12 lg:h-12 rounded-xl bg-error-container/40 flex items-center justify-center text-error shrink-0">
+            <div class="hidden sm:flex w-10 h-10 lg:w-12 lg:h-12 rounded-xl bg-error-container/40 items-center justify-center text-error shrink-0">
               <span class="material-symbols-outlined text-[22px]">arrow_outward</span>
             </div>
           </div>
 
-          <div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex items-center justify-between">
-            <div class="min-w-0">
-              <span class="font-label-sm text-label-sm text-on-surface-variant block">Total Pemasukan</span>
-              <span id="stat-income" class="font-headline-sm lg:font-headline-lg text-secondary font-bold tabular-nums block mt-1 truncate">+Rp 0</span>
+          <div class="bg-surface-container-lowest rounded-xl p-3.5 sm:p-space-md shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="min-w-0 w-full sm:w-auto">
+              <div class="flex items-center justify-between gap-1.5">
+                <span class="font-label-sm text-label-sm text-primary font-bold uppercase tracking-wider leading-tight">Total Pemasukan</span>
+                <div class="w-8 h-8 sm:hidden rounded-lg bg-secondary-container flex items-center justify-center text-primary shrink-0">
+                  <span class="material-symbols-outlined text-[18px]">call_received</span>
+                </div>
+              </div>
+              <span id="stat-income" class="text-[15px] sm:text-headline-sm lg:font-headline-lg text-secondary font-bold tabular-nums block mt-1.5 truncate">+Rp 0</span>
               <span id="stat-income-count" class="font-label-sm text-label-sm text-secondary hidden sm:inline-block mt-1">0 Pos</span>
             </div>
-            <div class="w-10 h-10 lg:w-12 lg:h-12 rounded-xl bg-secondary-container flex items-center justify-center text-primary shrink-0">
+            <div class="hidden sm:flex w-10 h-10 lg:w-12 lg:h-12 rounded-xl bg-secondary-container items-center justify-center text-primary shrink-0">
               <span class="material-symbols-outlined text-[22px]">call_received</span>
             </div>
           </div>
 
-          <div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex items-center justify-between">
-            <div class="w-full pr-2">
-              <div class="flex items-center justify-between">
-                <span class="font-label-sm text-label-sm text-on-surface-variant">Rasio Anggaran</span>
-                <span id="stat-budget-pct" class="font-label-md text-label-md text-primary font-bold tabular-nums">0%</span>
+          <div class="bg-surface-container-lowest rounded-xl p-3.5 sm:p-space-md shadow-sm flex items-center justify-between">
+            <div class="w-full">
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-label-sm text-label-sm text-primary font-bold uppercase tracking-wider leading-tight">Rasio Anggaran</span>
+                <span id="stat-budget-pct" class="font-label-md text-label-md text-primary font-bold tabular-nums shrink-0">0%</span>
               </div>
               <div class="w-full bg-surface-container-high h-2 rounded-full mt-2 overflow-hidden">
                 <div id="stat-budget-bar" class="bg-secondary h-full rounded-full transition-all duration-500" style="width: 0%"></div>
               </div>
-              <span id="stat-budget-rem" class="font-label-sm text-label-sm text-on-surface-variant block mt-1.5">Belum ada batas anggaran</span>
+              <span id="stat-budget-rem" class="font-label-sm text-label-sm text-on-surface-variant block mt-1.5 truncate">Belum ada batas anggaran</span>
             </div>
           </div>
         </div>
 
         <!-- Search & Filter Panel -->
-        <div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex flex-col gap-space-sm lg:gap-space-md">
-          <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-space-sm lg:gap-space-md">
+        <div class="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm flex flex-col gap-3 lg:gap-space-md">
+          <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 lg:gap-space-md">
             <div class="relative flex-1">
               <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[20px]">search</span>
-              <input id="tx-search-input" class="w-full bg-surface-container-low text-on-surface font-body-md text-body-md placeholder:text-on-surface-variant pl-10 pr-10 py-2.5 rounded-lg outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-secondary-container transition-all" placeholder="Cari berdasarkan keterangan, dompet, atau kategori..." type="text" />
+              <input id="tx-search-input" class="w-full bg-surface-container-low text-on-surface font-body-md text-body-md placeholder:text-on-surface-variant pl-10 pr-10 py-2.5 rounded-xl outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-secondary-container transition-all" placeholder="Cari keterangan, dompet, atau kategori..." type="text" />
               <button id="clear-search-btn" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-primary" type="button" aria-label="Bersihkan pencarian">
                 <span class="material-symbols-outlined text-[18px]">cancel</span>
               </button>
             </div>
-            <div class="flex flex-wrap items-center gap-space-sm">
-              <select id="category-select" class="bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-label-md px-3.5 py-2.5 rounded-lg outline-none cursor-pointer">
-                <option value="all">Semua Kategori</option>
-              </select>
-              <select id="wallet-select" class="bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-label-md px-3.5 py-2.5 rounded-lg outline-none cursor-pointer">
-                <option value="all">Semua Dompet</option>
-              </select>
+            <!-- Side-by-side 2-column grid on mobile so Category & Wallet never stack vertically -->
+            <div class="grid grid-cols-2 lg:flex items-center gap-2 lg:gap-space-sm w-full lg:w-auto">
+              <div class="relative min-w-0">
+                <select id="category-select" aria-label="Filter Kategori" class="w-full lg:w-48 appearance-none bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-label-md font-semibold pl-3 pr-8 py-2.5 rounded-xl outline-none cursor-pointer truncate">
+                  <option value="all">Semua Kategori</option>
+                </select>
+                <span class="material-symbols-outlined pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]">expand_more</span>
+              </div>
+              <div class="relative min-w-0">
+                <select id="wallet-select" aria-label="Filter Dompet" class="w-full lg:w-48 appearance-none bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-label-md font-semibold pl-3 pr-8 py-2.5 rounded-xl outline-none cursor-pointer truncate">
+                  <option value="all">Semua Dompet</option>
+                </select>
+                <span class="material-symbols-outlined pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]">expand_more</span>
+              </div>
             </div>
           </div>
 
-          <!-- Segmented Type Filter + Quick Chips -->
-          <div class="flex flex-wrap items-center justify-between gap-space-sm pt-1">
-            <div class="inline-flex p-1 bg-surface-container-low rounded-xl gap-1">
-              <button data-type-filter="all" class="type-filter-btn px-3.5 py-1.5 rounded-lg font-label-md text-label-md bg-surface-container-lowest text-primary font-bold shadow-sm transition-all" type="button">Semua</button>
-              <button data-type-filter="expense" class="type-filter-btn px-3.5 py-1.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:text-primary transition-all" type="button">Pengeluaran</button>
-              <button data-type-filter="income" class="type-filter-btn px-3.5 py-1.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:text-primary transition-all" type="button">Pemasukan</button>
+          <!-- Segmented Type Filter + Balanced Quick Chips -->
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-0.5">
+            <div class="grid grid-cols-3 lg:inline-flex w-full lg:w-auto p-1 bg-surface-container-low rounded-xl gap-1">
+              <button data-type-filter="all" class="type-filter-btn px-2.5 sm:px-4 py-2 lg:py-1.5 rounded-lg font-label-md text-label-md text-center justify-center bg-surface-container-lowest text-primary font-bold shadow-sm transition-all" type="button">Semua</button>
+              <button data-type-filter="expense" class="type-filter-btn px-2.5 sm:px-4 py-2 lg:py-1.5 rounded-lg font-label-md text-label-md text-center justify-center text-on-surface-variant hover:text-primary transition-all" type="button">Pengeluaran</button>
+              <button data-type-filter="income" class="type-filter-btn px-2.5 sm:px-4 py-2 lg:py-1.5 rounded-lg font-label-md text-label-md text-center justify-center text-on-surface-variant hover:text-primary transition-all" type="button">Pemasukan</button>
             </div>
-            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-              <button data-quick-cat="Makanan & Minuman" class="px-3 py-1 rounded-full bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm hover:bg-secondary-container hover:text-primary transition-all whitespace-nowrap" type="button">Makanan</button>
-              <button data-quick-cat="Transportasi" class="px-3 py-1 rounded-full bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm hover:bg-secondary-container hover:text-primary transition-all whitespace-nowrap" type="button">Transportasi</button>
-              <button data-reset-filters class="px-3 py-1 rounded-full bg-surface-container-low text-secondary font-label-sm text-label-sm hover:bg-secondary-container hover:text-primary transition-all whitespace-nowrap font-semibold" type="button">Reset Filter</button>
+            <div class="grid grid-cols-3 sm:flex items-center justify-center lg:justify-end gap-2 w-full lg:w-auto">
+              <button data-quick-cat="Makanan & Minuman" class="quick-cat-chip inline-flex items-center justify-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm font-semibold hover:bg-secondary-container hover:text-primary transition-all whitespace-nowrap" type="button">
+                <span class="material-symbols-outlined text-[15px]">restaurant</span>
+                <span>Makanan</span>
+              </button>
+              <button data-quick-cat="Transportasi" class="quick-cat-chip inline-flex items-center justify-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm font-semibold hover:bg-secondary-container hover:text-primary transition-all whitespace-nowrap" type="button">
+                <span class="material-symbols-outlined text-[15px]">directions_car</span>
+                <span>Transportasi</span>
+              </button>
+              <button data-reset-filters class="inline-flex items-center justify-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-secondary-container/60 text-primary font-label-sm text-label-sm hover:bg-secondary-container transition-all whitespace-nowrap font-bold" type="button">
+                <span class="material-symbols-outlined text-[15px]">restart_alt</span>
+                <span>Reset Filter</span>
+              </button>
             </div>
           </div>
         </div>
