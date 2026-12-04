@@ -292,6 +292,65 @@
     return `${base}/api/auth/google?return_to=${encodeURIComponent(returnTo)}`;
   }
 
+  let activeMobileOAuthTimer = null;
+
+  function bindGoogleLoginButton(el) {
+    if (!el) return;
+    if (!global.DuitKuConfig?.isCordova()) {
+      el.href = getGoogleOAuthUrl();
+      return;
+    }
+
+    el.href = "#";
+    el.addEventListener("click", (e) => {
+      e.preventDefault();
+      if (!isBrowserOnline()) {
+        showToast("Login Google membutuhkan koneksi internet.", "warning");
+        return;
+      }
+
+      const rawHex = `${generateUUID()}${generateUUID()}`.replace(/[^a-f0-9]/gi, "").toLowerCase();
+      const sessionId = rawHex.padEnd(40, "a").slice(0, 48);
+      const authUrl = `${getApiBase()}/api/auth/google?mobile_session=${sessionId}`;
+
+      showToast("Membuka browser Google... Silakan pilih akunmu lalu kembali ke aplikasi.", "info", 5000);
+
+      if (global.cordova?.InAppBrowser?.open) {
+        global.cordova.InAppBrowser.open(authUrl, "_system");
+      } else {
+        global.open(authUrl, "_system");
+      }
+
+      if (activeMobileOAuthTimer) clearInterval(activeMobileOAuthTimer);
+      const startedAt = Date.now();
+
+      const checkPoll = async () => {
+        if (Date.now() - startedAt > 125000) {
+          clearInterval(activeMobileOAuthTimer);
+          document.removeEventListener("resume", checkPoll, false);
+          return;
+        }
+        try {
+          const res = await fetch(
+            `${getApiBase()}/api/auth/google/mobile-poll?session=${encodeURIComponent(sessionId)}`
+          );
+          const data = await res.json().catch(() => ({}));
+          if (data && data.ready && data.token) {
+            clearInterval(activeMobileOAuthTimer);
+            document.removeEventListener("resume", checkPoll, false);
+            const hash = `oauth_token=${encodeURIComponent(data.token)}${
+              data.setupUsername ? "&setup_username=1" : ""
+            }`;
+            location.href = `login.html#${hash}`;
+          }
+        } catch (_) {}
+      };
+
+      activeMobileOAuthTimer = setInterval(checkPoll, 2000);
+      document.addEventListener("resume", checkPoll, false);
+    });
+  }
+
   async function apiRequest(endpoint, options = {}) {
     const base = getApiBase();
     const token = getToken();
@@ -1744,6 +1803,7 @@
     isBrowserOnline,
     getApiBase,
     getGoogleOAuthUrl,
+    bindGoogleLoginButton,
     getPendingQueueCount,
     flushSyncQueue,
     setAuthSession,

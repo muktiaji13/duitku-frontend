@@ -5,7 +5,9 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   document.querySelectorAll('a[href="/api/auth/google"]').forEach((a) => {
-    if (typeof DuitKu.getGoogleOAuthUrl === "function") {
+    if (typeof DuitKu.bindGoogleLoginButton === "function") {
+      DuitKu.bindGoogleLoginButton(a);
+    } else if (typeof DuitKu.getGoogleOAuthUrl === "function") {
       a.href = DuitKu.getGoogleOAuthUrl();
     }
   });

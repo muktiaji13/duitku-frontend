@@ -79,7 +79,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   const googleBtn = document.getElementById("btn-google-login");
-  if (googleBtn && typeof DuitKu.getGoogleOAuthUrl === "function") {
+  if (googleBtn && typeof DuitKu.bindGoogleLoginButton === "function") {
+    DuitKu.bindGoogleLoginButton(googleBtn);
+  } else if (googleBtn && typeof DuitKu.getGoogleOAuthUrl === "function") {
     googleBtn.href = DuitKu.getGoogleOAuthUrl();
   }
 
