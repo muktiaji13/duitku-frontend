@@ -382,6 +382,49 @@
               <p class="font-body-sm text-body-sm text-on-surface-variant py-3 text-center">Belum ada notifikasi yang dikirim.</p>
             </div>
           </div>
+
+          <!-- APK Update Pop-up Control (Cordova Android Only) -->
+          <div class="pt-space-md border-t border-surface-container flex flex-col gap-space-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-secondary-container text-primary flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[20px]">system_update</span>
+                </div>
+                <div>
+                  <h3 class="font-headline-sm text-headline-sm text-primary font-bold">Pop-up Update APK Android</h3>
+                  <p class="font-body-sm text-body-sm text-on-surface-variant">Atur versi terbaru &amp; catatan rilis (tampil khusus pengguna APK lama dengan kunci 3 detik).</p>
+                </div>
+              </div>
+              <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                <input id="apk-release-enabled" type="checkbox" checked class="w-4 h-4 accent-[#163d32] rounded cursor-pointer" />
+                <span class="font-label-sm text-label-sm text-primary font-bold">Aktifkan Pop-up</span>
+              </label>
+            </div>
+
+            <form id="apk-release-form" class="flex flex-col gap-2.5" novalidate>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div class="flex flex-col" data-field-group>
+                  <label class="font-label-sm text-label-sm text-primary font-bold mb-1" for="apk-latest-version">Versi Terbaru (Contoh: 2.2.0)</label>
+                  <input id="apk-latest-version" data-field-box type="text" placeholder="Kosongkan = ikut tag GitHub" class="w-full bg-surface-container-low px-3.5 py-2 rounded-xl font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-secondary-container" />
+                </div>
+                <div class="flex flex-col" data-field-group>
+                  <label class="font-label-sm text-label-sm text-primary font-bold mb-1" for="apk-download-url">Link Download APK (HTTPS)</label>
+                  <input id="apk-download-url" data-field-box type="url" placeholder="https://github.com/muktiaji13/duitku-cordova/releases/latest" class="w-full bg-surface-container-low px-3.5 py-2 rounded-xl font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-secondary-container" />
+                </div>
+              </div>
+              <div class="flex flex-col" data-field-group>
+                <label class="font-label-sm text-label-sm text-primary font-bold mb-1" for="apk-release-notes">Catatan Pembaruan di Pop-up</label>
+                <textarea id="apk-release-notes" data-field-box rows="2" maxlength="500" placeholder="Contoh: • Fitur baru ubah foto profil&#10;• Perbaikan tampilan filter transaksi mobile" class="w-full bg-surface-container-low px-3.5 py-2 rounded-xl font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-secondary-container resize-none"></textarea>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                <span id="apk-release-status-label" class="font-label-sm text-label-sm text-on-surface-variant">Sumber aktif: Memuat...</span>
+                <button id="btn-save-apk-release" type="submit" class="px-4 py-2 rounded-xl bg-secondary-container hover:bg-secondary-fixed text-primary font-label-sm text-label-sm font-bold flex items-center gap-1.5 transition-colors">
+                  <span class="material-symbols-outlined text-[17px]">publish</span>
+                  <span>Simpan Info Update APK</span>
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       </section>
 

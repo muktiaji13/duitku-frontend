@@ -377,14 +377,43 @@
     });
   }
 
+  function renderAppReleaseConfig(rel) {
+    if (!rel) return;
+    const enabledEl = document.getElementById("apk-release-enabled");
+    const verEl = document.getElementById("apk-latest-version");
+    const urlEl = document.getElementById("apk-download-url");
+    const notesEl = document.getElementById("apk-release-notes");
+    const statusEl = document.getElementById("apk-release-status-label");
+
+    const cfg = rel.adminConfig || {};
+    if (enabledEl) enabledEl.checked = cfg.enabled !== false;
+    if (verEl) verEl.value = cfg.latestVersion || "";
+    if (urlEl) urlEl.value = cfg.downloadUrl || "";
+    if (notesEl) notesEl.value = cfg.releaseNotes || "";
+
+    if (statusEl) {
+      const activeVer = rel.latestVersion ? `v${rel.latestVersion}` : "Belum ada";
+      const srcLabel =
+        rel.source === "github+admin"
+          ? "GitHub Releases + Admin"
+          : rel.source === "github"
+          ? "Otomatis GitHub Releases"
+          : rel.source === "admin"
+          ? "Manual Panel Admin"
+          : "Menunggu rilis pertama";
+      statusEl.textContent = `Versi aktif: ${activeVer} (${srcLabel})`;
+    }
+  }
+
   async function loadAllAdminData(showToastFeedback = false) {
     try {
-      const [meRes, overviewRes, usersRes, adminsRes, notifsRes] = await Promise.all([
+      const [meRes, overviewRes, usersRes, adminsRes, notifsRes, releaseRes] = await Promise.all([
         adminApi("/api/admin/auth/me"),
         adminApi("/api/admin/overview"),
         adminApi("/api/admin/users"),
         adminApi("/api/admin/admins"),
-        adminApi("/api/admin/notifications")
+        adminApi("/api/admin/notifications"),
+        adminApi("/api/admin/app-release").catch(() => null)
       ]);
 
       renderAdminIdentity(meRes.admin);
@@ -396,6 +425,7 @@
 
       renderAdminsList(adminsRes.admins || []);
       renderSentNotifications(notifsRes.notifications || []);
+      if (releaseRes) renderAppReleaseConfig(releaseRes);
 
       if (showToastFeedback) {
         DuitKu.showToast("Data Panel Admin & status TiDB berhasil diperbarui!", "success");
@@ -590,6 +620,45 @@
         err.fields
       );
       DuitKu.showToast(err.message || "Gagal mengirim notifikasi.", "error");
+    } finally {
+      DuitKu.form.setButtonLoading(btn, false);
+    }
+  });
+
+  // Save APK Release Pop-up Config
+  document.getElementById("apk-release-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const formEl = e.currentTarget;
+    DuitKu.form.clearAllErrors(formEl);
+
+    const enabled = Boolean(document.getElementById("apk-release-enabled")?.checked);
+    const verEl = document.getElementById("apk-latest-version");
+    const urlEl = document.getElementById("apk-download-url");
+    const notesEl = document.getElementById("apk-release-notes");
+    const btn = document.getElementById("btn-save-apk-release");
+
+    DuitKu.form.setButtonLoading(btn, true, "Menyimpan...");
+    try {
+      const res = await adminApi("/api/admin/app-release", {
+        method: "PUT",
+        body: JSON.stringify({
+          enabled,
+          latestVersion: verEl.value.trim(),
+          downloadUrl: urlEl.value.trim(),
+          releaseNotes: notesEl.value.trim()
+        })
+      });
+      renderAppReleaseConfig(res);
+      DuitKu.showToast(res.message || "Konfigurasi update APK berhasil diperbarui!", "success");
+    } catch (err) {
+      DuitKu.form.applyApiErrors(
+        {
+          latestVersion: "apk-latest-version",
+          downloadUrl: "apk-download-url"
+        },
+        err.fields
+      );
+      DuitKu.showToast(err.message || "Gagal menyimpan konfigurasi update APK.", "error");
     } finally {
       DuitKu.form.setButtonLoading(btn, false);
     }

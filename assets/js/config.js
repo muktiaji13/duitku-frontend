@@ -10,8 +10,12 @@
   const PROD_API_URL = "https://api-duitku.mukutist.my.id";
   const PROD_WEB_HOST = "duitku.mukutist.my.id";
   const CUSTOM_API_KEY = "duitku_custom_api_base_v1";
+  const APP_VERSION = global.DUITKU_APP_VERSION || "2.2.0";
 
   function detectCordova() {
+    if (typeof global.__DUITKU_FORCE_CORDOVA === "boolean") {
+      return global.__DUITKU_FORCE_CORDOVA;
+    }
     return Boolean(
       global.cordova ||
         global.Capacitor ||
@@ -51,6 +55,10 @@
     PROD_API_URL,
     PROD_WEB_HOST,
     CUSTOM_API_KEY,
+    APP_VERSION,
+    getAppVersion() {
+      return String(global.DUITKU_APP_VERSION || APP_VERSION).trim().replace(/^v/i, "");
+    },
     isCordova: detectCordova,
     getApiBaseUrl: resolveApiBaseUrl
   };

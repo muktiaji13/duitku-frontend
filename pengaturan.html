@@ -40,27 +40,37 @@
 
         <!-- User Profile Header Card -->
         <div class="bg-surface-container-lowest p-space-md lg:p-space-lg rounded-2xl shadow-sm flex flex-col gap-space-md">
-          <div class="flex items-center gap-space-md">
-            <div class="relative shrink-0">
-              <div id="profile-avatar-box" class="w-16 h-16 rounded-full bg-primary-container text-secondary-container flex items-center justify-center shadow-sm overflow-hidden">
-                <span class="material-symbols-outlined text-[32px]">person</span>
+          <div class="flex flex-col sm:flex-row sm:items-center gap-space-md">
+            <div class="flex items-center gap-space-md min-w-0 flex-1">
+              <div class="relative shrink-0">
+                <div id="profile-avatar-box" class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-primary-container text-secondary-container flex items-center justify-center shadow-sm overflow-hidden ring-2 ring-secondary-container/40">
+                  <span class="material-symbols-outlined text-[32px]">person</span>
+                </div>
+                <button id="btn-pick-avatar" class="absolute -bottom-0.5 -right-0.5 w-7 h-7 rounded-full bg-secondary-container text-primary shadow-md flex items-center justify-center hover:scale-105 active:scale-95 transition-transform" type="button" aria-label="Ubah foto profil" title="Ubah foto profil">
+                  <span class="material-symbols-outlined text-[15px]">photo_camera</span>
+                </button>
+                <input id="avatar-file-input" type="file" accept="image/jpeg,image/png,image/webp,image/*" class="hidden" />
               </div>
-              <button id="btn-avatar-info" class="absolute bottom-0 right-0 p-1.5 rounded-full bg-secondary-container text-primary shadow-sm hover:scale-105 active:scale-95 transition-transform" type="button" aria-label="Info profil">
-                <span class="material-symbols-outlined text-[14px]">verified</span>
-              </button>
-            </div>
-            <div class="flex flex-col min-w-0 flex-1">
-              <span id="display-user-name" class="font-headline-lg-mobile text-primary truncate">Pengguna</span>
-              <span id="display-user-email" class="font-body-sm text-body-sm text-on-surface-variant truncate mt-0.5"></span>
-              <div class="flex flex-wrap items-center gap-2 mt-1">
-                <span id="display-user-role" class="px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm font-medium">Personal</span>
-                <span id="display-auth-badge" class="px-2.5 py-0.5 rounded-full bg-secondary-container text-primary font-label-sm text-label-sm font-semibold">Email Terverifikasi</span>
-                <span class="inline-flex items-center gap-1 text-secondary font-label-sm text-label-sm font-semibold">
-                  <span class="w-1.5 h-1.5 rounded-full bg-secondary"></span> Akun Aktif
-                </span>
+              <div class="flex flex-col min-w-0 flex-1">
+                <span id="display-user-name" class="font-headline-lg-mobile text-primary font-bold truncate">Pengguna</span>
+                <span id="display-user-email" class="font-body-sm text-body-sm text-on-surface-variant truncate mt-0.5"></span>
+                <div class="flex flex-wrap items-center gap-2 mt-1.5">
+                  <span id="display-user-role" class="px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm font-semibold">Personal</span>
+                  <span id="display-auth-badge" class="px-2.5 py-0.5 rounded-full bg-secondary-container text-primary font-label-sm text-label-sm font-bold">Email Terverifikasi</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 mt-2.5">
+                  <button id="btn-change-avatar-text" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-primary font-label-sm text-label-sm font-bold transition-colors">
+                    <span class="material-symbols-outlined text-[15px]">upload</span>
+                    <span>Ubah Foto</span>
+                  </button>
+                  <button id="btn-remove-avatar" type="button" class="hidden items-center gap-1 px-3 py-1.5 rounded-lg bg-error-container/50 hover:bg-error-container text-on-error-container font-label-sm text-label-sm font-bold transition-colors">
+                    <span class="material-symbols-outlined text-[15px]">delete</span>
+                    <span>Hapus Foto</span>
+                  </button>
+                </div>
               </div>
             </div>
-            <button data-logout-btn class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-error-container text-on-error-container font-label-md text-label-md font-semibold hover:opacity-90 transition-all shrink-0" type="button">
+            <button data-logout-btn class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-error-container text-on-error-container font-label-md text-label-md font-semibold hover:opacity-90 transition-all shrink-0 self-start sm:self-center" type="button">
               <span class="material-symbols-outlined text-[18px]">logout</span>
               <span>Keluar</span>
             </button>

@@ -13,6 +13,8 @@
   const OUTBOX_KEY = "duitku_sync_outbox_v1";
   const SEEN_NOTIFS_KEY = "duitku_seen_system_notifs_v1";
   const PUSH_ENDPOINT_KEY = "duitku_push_endpoint_v1";
+  const DISMISSED_APK_VER_KEY = "duitku_dismissed_apk_version_v1";
+  const SESSION_APK_PROMPT_KEY = "duitku_session_apk_prompted_v1";
 
   const EMPTY_STATE = {
     user: {
@@ -877,6 +879,21 @@
 
       const syncResult = await flushSyncQueue(false);
       return { queuedOffline: syncResult.pending > 0, state: loadState() };
+    },
+
+    async updateAvatar(avatarDataUrl) {
+      const res = await apiRequest("/api/profile/avatar", {
+        method: "PUT",
+        body: JSON.stringify({ avatarDataUrl: avatarDataUrl || "" })
+      });
+      if (res && res.state) {
+        broadcastStateUpdate(res.state);
+      }
+      return res;
+    },
+
+    async getAppRelease() {
+      return apiRequest("/api/app-release", { method: "GET" });
     },
 
     async changePassword(payload) {
@@ -1750,6 +1767,204 @@
     }
   });
 
+  /* =========================================================
+   * CORDOVA ANDROID APK UPDATE POP-UP (3s LOCK + CHECKBOX)
+   * ========================================================= */
+  let apkUpdateCheckStarted = false;
+  let apkModalCanClose = false;
+
+  function parseSemverParts(ver) {
+    const clean = String(ver || "")
+      .trim()
+      .replace(/^v/i, "")
+      .replace(/[^0-9.]/g, "");
+    if (!clean) return [];
+    const parts = clean.split(".").map((n) => parseInt(n, 10) || 0);
+    while (parts.length < 3) parts.push(0);
+    return parts;
+  }
+
+  function compareSemverClient(verA, verB) {
+    const pa = parseSemverParts(verA);
+    const pb = parseSemverParts(verB);
+    if (!pa.length && !pb.length) return 0;
+    if (!pa.length) return -1;
+    if (!pb.length) return 1;
+    const len = Math.max(pa.length, pb.length);
+    for (let i = 0; i < len; i += 1) {
+      const da = pa[i] || 0;
+      const db = pb[i] || 0;
+      if (da > db) return 1;
+      if (da < db) return -1;
+    }
+    return 0;
+  }
+
+  function openExternalDownloadUrl(url) {
+    const safeUrl = /^https:\/\/[^\s"'<>]+$/i.test(String(url || "").trim())
+      ? String(url).trim()
+      : "https://github.com/muktiaji13/duitku-cordova/releases/latest";
+    try {
+      if (global.cordova && global.cordova.InAppBrowser && typeof global.cordova.InAppBrowser.open === "function") {
+        global.cordova.InAppBrowser.open(safeUrl, "_system");
+        return;
+      }
+    } catch (_) {}
+    const win = global.open(safeUrl, "_system");
+    if (!win) {
+      location.href = safeUrl;
+    }
+  }
+
+  function renderCordovaUpdateModal(releaseInfo, currentVersion) {
+    if (document.getElementById("duitku-apk-update-modal")) return;
+
+    const latestVer = String(releaseInfo.latestVersion || "").replace(/^v/i, "");
+    const curVer = String(currentVersion || "").replace(/^v/i, "");
+    const notesText =
+      String(releaseInfo.releaseNotes || "").trim() ||
+      "Pembaruan aplikasi DuitKu Android tersedia dengan peningkatan performa, tampilan, dan fitur terbaru.";
+
+    apkModalCanClose = false;
+
+    const overlay = document.createElement("div");
+    overlay.id = "duitku-apk-update-modal";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.className =
+      "fixed inset-0 z-[95] bg-primary/60 backdrop-blur-sm flex items-center justify-center p-4";
+
+    overlay.innerHTML = `
+      <div class="bg-surface-container-lowest rounded-2xl max-w-sm w-full p-space-lg shadow-2xl border border-secondary-container/60 flex flex-col gap-3.5 animate-modal-in">
+        <div class="flex items-start gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-primary-container text-secondary-container flex items-center justify-center shrink-0 shadow-sm">
+            <span class="material-symbols-outlined text-[26px]">system_update</span>
+          </div>
+          <div class="min-w-0 flex-1">
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-secondary-container text-primary font-label-sm text-[11px] font-bold">
+              Versi Baru v${escapeHtml(latestVer)}
+            </span>
+            <h3 class="font-headline-sm text-headline-sm text-primary font-bold mt-1 leading-snug">
+              Update Aplikasi DuitKu Tersedia!
+            </h3>
+            <p class="font-label-sm text-label-sm text-on-surface-variant mt-0.5">
+              Versi terpasang di HP kamu: <strong class="text-primary">v${escapeHtml(curVer)}</strong>
+            </p>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-surface-container-low p-3 text-body-sm text-on-surface-variant leading-relaxed max-h-36 overflow-y-auto whitespace-pre-line">${escapeHtml(notesText)}</div>
+
+        <label for="apk-update-dont-show" class="flex items-start gap-2.5 p-2.5 rounded-xl bg-surface-container-low/60 hover:bg-surface-container-low cursor-pointer select-none transition-colors">
+          <input id="apk-update-dont-show" type="checkbox" class="mt-0.5 w-4 h-4 accent-[#163d32] rounded cursor-pointer shrink-0" />
+          <span class="font-label-sm text-label-sm text-on-surface leading-snug">
+            Jangan tampilkan pop-up ini lagi sampai update versi berikutnya rilis
+          </span>
+        </label>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button id="apk-update-close-btn" type="button" disabled class="min-h-[46px] px-3 py-2.5 rounded-xl bg-surface-container text-outline font-label-md text-label-md font-bold flex items-center justify-center transition-all opacity-60 cursor-not-allowed">
+            Tunggu 3d...
+          </button>
+          <button id="apk-update-download-btn" type="button" class="min-h-[46px] px-3 py-2.5 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md font-bold flex items-center justify-center gap-1.5 shadow-md transition-all active:scale-95">
+            <span class="material-symbols-outlined text-[18px]">download</span>
+            <span>Update APK</span>
+          </button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+
+    const closeBtn = document.getElementById("apk-update-close-btn");
+    const downloadBtn = document.getElementById("apk-update-download-btn");
+    const dontShowCheckbox = document.getElementById("apk-update-dont-show");
+
+    let remainingSec = 3;
+    const countdownTimer = setInterval(() => {
+      remainingSec -= 1;
+      if (remainingSec > 0) {
+        if (closeBtn) closeBtn.textContent = `Tunggu ${remainingSec}d...`;
+      } else {
+        clearInterval(countdownTimer);
+        apkModalCanClose = true;
+        if (closeBtn) {
+          closeBtn.disabled = false;
+          closeBtn.textContent = "Nanti Saja";
+          closeBtn.className =
+            "min-h-[46px] px-3 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-primary font-label-md text-label-md font-bold flex items-center justify-center transition-all cursor-pointer";
+        }
+      }
+    }, 1000);
+
+    const dismissModal = () => {
+      if (!apkModalCanClose) return;
+      clearInterval(countdownTimer);
+      try {
+        sessionStorage.setItem(SESSION_APK_PROMPT_KEY, latestVer);
+        if (dontShowCheckbox && dontShowCheckbox.checked) {
+          localStorage.setItem(DISMISSED_APK_VER_KEY, latestVer);
+        }
+      } catch (_) {}
+      overlay.remove();
+    };
+
+    closeBtn?.addEventListener("click", dismissModal);
+    downloadBtn?.addEventListener("click", () => {
+      try {
+        sessionStorage.setItem(SESSION_APK_PROMPT_KEY, latestVer);
+        if (dontShowCheckbox && dontShowCheckbox.checked) {
+          localStorage.setItem(DISMISSED_APK_VER_KEY, latestVer);
+        }
+      } catch (_) {}
+      openExternalDownloadUrl(releaseInfo.downloadUrl);
+    });
+  }
+
+  async function checkCordovaAppUpdate(forceRecheck = false) {
+    if (!forceRecheck && apkUpdateCheckStarted) return null;
+    const isCordovaEnv = Boolean(
+      global.DuitKuConfig && typeof global.DuitKuConfig.isCordova === "function" && global.DuitKuConfig.isCordova()
+    );
+    if (!isCordovaEnv || !isBrowserOnline()) return null;
+
+    apkUpdateCheckStarted = true;
+    try {
+      const currentVersion =
+        (global.DuitKuConfig && typeof global.DuitKuConfig.getAppVersion === "function"
+          ? global.DuitKuConfig.getAppVersion()
+          : "2.1.0") || "2.1.0";
+
+      const info = await api.getAppRelease();
+      if (!info || !info.enabled || !info.latestVersion) return null;
+
+      // Only prompt when server latestVersion is strictly newer than installed APK version
+      if (compareSemverClient(info.latestVersion, currentVersion) <= 0) {
+        return null;
+      }
+
+      // Check persistent "Don't show again until next version" preference
+      let dismissedVer = "";
+      let sessionPromptedVer = "";
+      try {
+        dismissedVer = localStorage.getItem(DISMISSED_APK_VER_KEY) || "";
+        sessionPromptedVer = sessionStorage.getItem(SESSION_APK_PROMPT_KEY) || "";
+      } catch (_) {}
+
+      if (dismissedVer && compareSemverClient(info.latestVersion, dismissedVer) <= 0) {
+        return null;
+      }
+      if (!forceRecheck && sessionPromptedVer === String(info.latestVersion).replace(/^v/i, "")) {
+        return null;
+      }
+
+      renderCordovaUpdateModal(info, currentVersion);
+      return info;
+    } catch (_) {
+      return null;
+    }
+  }
+
   // Real-Time Notification Watcher (Cordova Android + Active Browser Tabs)
   async function pollRealtimeNotifications() {
     if (!isAuthenticated() || isAuthPage() || !isBrowserOnline()) return;
@@ -1801,15 +2016,33 @@
     document.addEventListener("click", requestPermOnFirstGesture, { once: true });
   }
 
+  // Trigger Cordova APK update check automatically once DOM is ready (both login & main app pages)
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => {
+      checkCordovaAppUpdate(false);
+    });
+  } else {
+    checkCordovaAppUpdate(false);
+  }
+
   // Cordova Android hardware backbutton & resume notification sync
   document.addEventListener(
     "deviceready",
     () => {
       ensureDevicePushRegistered().catch(() => {});
+      checkCordovaAppUpdate(false);
       document.addEventListener("resume", pollRealtimeNotifications, false);
       document.addEventListener(
         "backbutton",
         (e) => {
+          const apkModal = document.getElementById("duitku-apk-update-modal");
+          if (apkModal) {
+            e.preventDefault();
+            if (apkModalCanClose) {
+              document.getElementById("apk-update-close-btn")?.click();
+            }
+            return;
+          }
           const openModal = Array.from(document.querySelectorAll("[data-modal]")).find(
             (m) => !m.classList.contains("hidden")
           );
@@ -1870,6 +2103,8 @@
     escapeHtml,
     showToast,
     ensureDevicePushRegistered,
+    checkCordovaAppUpdate,
+    compareSemverClient,
     renderAppShell
   };
 })(window);

@@ -7,11 +7,21 @@
     document.getElementById("display-user-email").textContent = state.user.email || "";
     document.getElementById("display-user-role").textContent = state.user.role || "Personal";
     const avatarBox = document.getElementById("profile-avatar-box");
+    const removeAvatarBtn = document.getElementById("btn-remove-avatar");
     if (avatarBox) {
       if (state.user.avatarUrl) {
         avatarBox.innerHTML = `<img src="${DuitKu.escapeHtml(state.user.avatarUrl)}" alt="${DuitKu.escapeHtml(state.user.name || "Profil")}" referrerpolicy="no-referrer" class="w-full h-full object-cover" />`;
       } else {
         avatarBox.innerHTML = `<span class="material-symbols-outlined text-[32px]">person</span>`;
+      }
+    }
+    if (removeAvatarBtn) {
+      if (state.user.avatarUrl) {
+        removeAvatarBtn.classList.remove("hidden");
+        removeAvatarBtn.classList.add("inline-flex");
+      } else {
+        removeAvatarBtn.classList.add("hidden");
+        removeAvatarBtn.classList.remove("inline-flex");
       }
     }
     document.getElementById("input-nama-lengkap").value = state.user.name || "";
@@ -63,6 +73,93 @@
     if (toggle) toggle.checked = Boolean(prefs.enabled);
     if (middayInput) middayInput.value = prefs.middayTime || "12:00";
     if (eveningInput) eveningInput.value = prefs.eveningTime || "21:00";
+  }
+
+  function cropAndCompressAvatarFile(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !file.type || !file.type.startsWith("image/")) {
+        reject(new Error("Pilih file gambar (JPG, PNG, atau WebP)."));
+        return;
+      }
+      if (file.size > 12 * 1024 * 1024) {
+        reject(new Error("Ukuran file gambar maksimal 12 MB."));
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Gagal membaca file gambar."));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("File gambar rusak atau format tidak didukung."));
+        img.onload = () => {
+          const targetSize = 256;
+          const canvas = document.createElement("canvas");
+          canvas.width = targetSize;
+          canvas.height = targetSize;
+          const ctx = canvas.getContext("2d");
+
+          // Fill crisp emerald background in case PNG has transparency
+          ctx.fillStyle = "#163d32";
+          ctx.fillRect(0, 0, targetSize, targetSize);
+
+          const minSide = Math.min(img.width, img.height);
+          const sx = Math.floor((img.width - minSide) / 2);
+          const sy = Math.floor((img.height - minSide) / 2);
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, targetSize, targetSize);
+
+          let quality = 0.84;
+          let dataUrl = canvas.toDataURL("image/jpeg", quality);
+          while (dataUrl.length > 105000 && quality > 0.45) {
+            quality -= 0.12;
+            dataUrl = canvas.toDataURL("image/jpeg", quality);
+          }
+          resolve(dataUrl);
+        };
+        img.src = String(reader.result || "");
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function handleAvatarFileSelected(file) {
+    if (!file) return;
+    if (!DuitKu.isBrowserOnline()) {
+      DuitKu.showToast("Sambungkan internet untuk menyimpan foto profil baru ke akunmu.", "warning");
+      return;
+    }
+
+    const changeBtn = document.getElementById("btn-change-avatar-text");
+    DuitKu.form.setButtonLoading(changeBtn, true, "Memproses...");
+    try {
+      const compressedDataUrl = await cropAndCompressAvatarFile(file);
+      const res = await DuitKu.api.updateAvatar(compressedDataUrl);
+      DuitKu.renderAppShell({ activePage: "pengaturan", pageTitle: "Pengaturan Profil" }, true);
+      renderProfile();
+      DuitKu.showToast(res.message || "Foto profil berhasil diperbarui!", "success");
+    } catch (err) {
+      DuitKu.showToast(err.message || "Gagal memperbarui foto profil.", "error");
+    } finally {
+      DuitKu.form.setButtonLoading(changeBtn, false);
+    }
+  }
+
+  async function handleRemoveAvatar() {
+    if (!DuitKu.isBrowserOnline()) {
+      DuitKu.showToast("Sambungkan internet untuk menghapus foto profil.", "warning");
+      return;
+    }
+    const rmBtn = document.getElementById("btn-remove-avatar");
+    DuitKu.form.setButtonLoading(rmBtn, true, "Menghapus...");
+    try {
+      const res = await DuitKu.api.updateAvatar("");
+      DuitKu.renderAppShell({ activePage: "pengaturan", pageTitle: "Pengaturan Profil" }, true);
+      renderProfile();
+      DuitKu.showToast(res.message || "Foto profil dihapus.", "info");
+    } catch (err) {
+      DuitKu.showToast(err.message || "Gagal menghapus foto profil.", "error");
+    } finally {
+      DuitKu.form.setButtonLoading(rmBtn, false);
+    }
   }
 
   async function saveProfileForm() {
@@ -268,9 +365,18 @@
       btn.addEventListener("click", () => DuitKu.logout());
     });
 
-    document.getElementById("btn-avatar-info")?.addEventListener("click", () => {
-      DuitKu.showToast("Identitas profil ditampilkan berdasarkan akun yang sedang aktif.", "info");
+    const avatarInput = document.getElementById("avatar-file-input");
+    const openFilePicker = () => avatarInput?.click();
+    document.getElementById("btn-pick-avatar")?.addEventListener("click", openFilePicker);
+    document.getElementById("btn-change-avatar-text")?.addEventListener("click", openFilePicker);
+    avatarInput?.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) {
+        handleAvatarFileSelected(file);
+      }
+      e.target.value = "";
     });
+    document.getElementById("btn-remove-avatar")?.addEventListener("click", handleRemoveAvatar);
 
     document.getElementById("btn-export-json")?.addEventListener("click", exportJsonBackup);
     document.getElementById("btn-clear-tx")?.addEventListener("click", () => openClearModal(false));
