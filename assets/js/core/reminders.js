@@ -139,7 +139,7 @@
           text: msg1.body,
           trigger: { every: { hour: t1.hour, minute: t1.minute } },
           foreground: true,
-          smallIcon: "res://ic_stat_notify",
+          smallIcon: "res://icon",
           color: "#163D32"
         },
         {
@@ -148,7 +148,7 @@
           text: msg2.body,
           trigger: { every: { hour: t2.hour, minute: t2.minute } },
           foreground: true,
-          smallIcon: "res://ic_stat_notify",
+          smallIcon: "res://icon",
           color: "#163D32"
         }
       ]);

@@ -20,6 +20,7 @@
       name: "Pengguna",
       shortName: "Pengguna",
       email: "",
+      avatarUrl: "",
       authProvider: "local",
       emailVerified: true,
       role: "Personal",
@@ -113,6 +114,11 @@
   }
 
   function logout() {
+    try {
+      if (global.DuitKuNativeGoogle && typeof global.DuitKuNativeGoogle.signOut === "function") {
+        global.DuitKuNativeGoogle.signOut().catch(() => {});
+      }
+    } catch (_) {}
     clearAuthSession();
     location.replace("login.html");
   }
@@ -292,7 +298,21 @@
     return `${base}/api/auth/google?return_to=${encodeURIComponent(returnTo)}`;
   }
 
-  let activeMobileOAuthTimer = null;
+  let cachedGoogleClientId = "";
+
+  function waitForCordovaReady(timeoutMs = 3500) {
+    if (global.DuitKuNativeGoogle) return Promise.resolve();
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        resolve();
+      };
+      document.addEventListener("deviceready", finish, { once: true });
+      setTimeout(finish, timeoutMs);
+    });
+  }
 
   function bindGoogleLoginButton(el) {
     if (!el) return;
@@ -302,52 +322,56 @@
     }
 
     el.href = "#";
-    el.addEventListener("click", (e) => {
+    el.addEventListener("click", async (e) => {
       e.preventDefault();
       if (!isBrowserOnline()) {
         showToast("Login Google membutuhkan koneksi internet.", "warning");
         return;
       }
 
-      const rawHex = `${generateUUID()}${generateUUID()}`.replace(/[^a-f0-9]/gi, "").toLowerCase();
-      const sessionId = rawHex.padEnd(40, "a").slice(0, 48);
-      const authUrl = `${getApiBase()}/api/auth/google?mobile_session=${sessionId}`;
+      form.setButtonLoading(el, true, "Membuka Akun Google...");
+      try {
+        await waitForCordovaReady();
 
-      showToast("Membuka browser Google... Silakan pilih akunmu lalu kembali ke aplikasi.", "info", 5000);
+        if (!cachedGoogleClientId) {
+          const cfg = await api.getAuthConfig();
+          cachedGoogleClientId = String(cfg?.googleClientId || "").trim();
+        }
+        if (!cachedGoogleClientId) {
+          throw new Error("Konfigurasi Google Client ID belum tersedia dari server.");
+        }
 
-      if (global.cordova?.InAppBrowser?.open) {
-        global.cordova.InAppBrowser.open(authUrl, "_system");
-      } else {
-        global.open(authUrl, "_system");
-      }
+        if (!global.DuitKuNativeGoogle || typeof global.DuitKuNativeGoogle.signIn !== "function") {
+          throw new Error("Modul login Google Android belum siap. Pastikan menggunakan APK terbaru.");
+        }
 
-      if (activeMobileOAuthTimer) clearInterval(activeMobileOAuthTimer);
-      const startedAt = Date.now();
+        const googleAcc = await global.DuitKuNativeGoogle.signIn(cachedGoogleClientId);
+        if (!googleAcc || !googleAcc.idToken) {
+          throw new Error("Token akun Google tidak diterima dari perangkat.");
+        }
 
-      const checkPoll = async () => {
-        if (Date.now() - startedAt > 125000) {
-          clearInterval(activeMobileOAuthTimer);
-          document.removeEventListener("resume", checkPoll, false);
+        form.setButtonLoading(el, true, "Masuk ke DuitKu...");
+        const res = await api.loginWithNativeGoogle({
+          idToken: googleAcc.idToken,
+          displayName: googleAcc.displayName || "",
+          photoUrl: googleAcc.photoUrl || ""
+        });
+
+        showToast(res.message || "Berhasil masuk dengan akun Google!", "success");
+        setTimeout(() => {
+          location.replace("index.html");
+        }, 300);
+      } catch (err) {
+        form.setButtonLoading(el, false);
+        if (err && err.cancelled) {
           return;
         }
-        try {
-          const res = await fetch(
-            `${getApiBase()}/api/auth/google/mobile-poll?session=${encodeURIComponent(sessionId)}`
-          );
-          const data = await res.json().catch(() => ({}));
-          if (data && data.ready && data.token) {
-            clearInterval(activeMobileOAuthTimer);
-            document.removeEventListener("resume", checkPoll, false);
-            const hash = `oauth_token=${encodeURIComponent(data.token)}${
-              data.setupUsername ? "&setup_username=1" : ""
-            }`;
-            location.href = `login.html#${hash}`;
-          }
-        } catch (_) {}
-      };
-
-      activeMobileOAuthTimer = setInterval(checkPoll, 2000);
-      document.addEventListener("resume", checkPoll, false);
+        const msg =
+          typeof err === "string"
+            ? err
+            : err?.message || "Gagal masuk dengan akun Google di perangkat.";
+        showToast(msg, "error", 5500);
+      }
     });
   }
 
@@ -625,6 +649,15 @@
       const res = await apiRequest("/api/auth/login", {
         method: "POST",
         body: JSON.stringify(credentials)
+      });
+      setAuthSession(res.token, res.state);
+      return res;
+    },
+
+    async loginWithNativeGoogle(payload) {
+      const res = await apiRequest("/api/auth/google/native", {
+        method: "POST",
+        body: JSON.stringify(payload)
       });
       setAuthSession(res.token, res.state);
       return res;
@@ -1511,9 +1544,13 @@
         <div class="p-space-md flex items-center gap-1.5">
           <a href="pengaturan.html" class="flex-1 min-w-0 bg-surface-container-low hover:bg-surface-container rounded-xl p-space-sm flex items-center gap-space-sm transition-colors">
             <div class="relative flex-shrink-0">
-              <div class="w-9 h-9 rounded-full bg-primary-container flex items-center justify-center">
-                <span class="material-symbols-outlined text-secondary-container text-[18px]">person</span>
-              </div>
+              ${
+                state.user.avatarUrl
+                  ? `<img src="${escapeHtml(state.user.avatarUrl)}" alt="${shortName}" referrerpolicy="no-referrer" class="w-9 h-9 rounded-full object-cover bg-primary-container" />`
+                  : `<div class="w-9 h-9 rounded-full bg-primary-container flex items-center justify-center">
+                      <span class="material-symbols-outlined text-secondary-container text-[18px]">person</span>
+                    </div>`
+              }
               <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-secondary ring-2 ring-surface-container-lowest"></span>
             </div>
             <div class="min-w-0 flex-1">
@@ -1600,8 +1637,12 @@
               <a href="anggaran.html" class="mt-2.5 block text-center font-label-sm text-label-sm text-secondary font-bold hover:underline">Kelola Batas Anggaran →</a>
             </div>
           </div>
-          <a href="pengaturan.html" title="${fullName}" class="w-9 h-9 rounded-full bg-primary flex items-center justify-center hover:opacity-90 transition-opacity">
-            <span class="material-symbols-outlined text-on-primary text-[18px]">person</span>
+          <a href="pengaturan.html" title="${fullName}" class="w-9 h-9 rounded-full bg-primary flex items-center justify-center hover:opacity-90 transition-opacity overflow-hidden">
+            ${
+              state.user.avatarUrl
+                ? `<img src="${escapeHtml(state.user.avatarUrl)}" alt="${fullName}" referrerpolicy="no-referrer" class="w-full h-full object-cover" />`
+                : `<span class="material-symbols-outlined text-on-primary text-[18px]">person</span>`
+            }
           </a>
         </div>
       `;

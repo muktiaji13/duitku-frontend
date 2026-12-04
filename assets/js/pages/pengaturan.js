@@ -6,6 +6,14 @@
     document.getElementById("display-user-name").textContent = state.user.name || "Pengguna";
     document.getElementById("display-user-email").textContent = state.user.email || "";
     document.getElementById("display-user-role").textContent = state.user.role || "Personal";
+    const avatarBox = document.getElementById("profile-avatar-box");
+    if (avatarBox) {
+      if (state.user.avatarUrl) {
+        avatarBox.innerHTML = `<img src="${DuitKu.escapeHtml(state.user.avatarUrl)}" alt="${DuitKu.escapeHtml(state.user.name || "Profil")}" referrerpolicy="no-referrer" class="w-full h-full object-cover" />`;
+      } else {
+        avatarBox.innerHTML = `<span class="material-symbols-outlined text-[32px]">person</span>`;
+      }
+    }
     document.getElementById("input-nama-lengkap").value = state.user.name || "";
     document.getElementById("input-role").value = state.user.role || "";
     document.getElementById("input-income-target").value =
