@@ -91,12 +91,16 @@
     try {
       if (token) localStorage.setItem(TOKEN_KEY, token);
       if (state) saveState(state);
+      syncNativeAndroidNotifyAuth();
     } catch (_) {}
   }
 
   function clearAuthSession() {
     memoryState = null;
     try {
+      if (global.DuitKuNativeNotify && typeof global.DuitKuNativeNotify.clearAuth === "function") {
+        global.DuitKuNativeNotify.clearAuth().catch(() => {});
+      }
       const prevEndpoint = localStorage.getItem(PUSH_ENDPOINT_KEY);
       if (prevEndpoint && getToken() && isBrowserOnline()) {
         fetch(`${getApiBase()}/api/state/push/unsubscribe`, {
@@ -434,20 +438,109 @@
     return outputArray;
   }
 
+  /* =========================================================
+   * NOTIFICATION SOUND CHIME + NATIVE ANDROID HEADS-UP BRIDGE
+   * ========================================================= */
+  let sharedAudioCtx = null;
+
+  function unlockAudioContextOnce() {
+    try {
+      const AudioCtx = global.AudioContext || global.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!sharedAudioCtx) {
+        sharedAudioCtx = new AudioCtx();
+      }
+      if (sharedAudioCtx.state === "suspended") {
+        sharedAudioCtx.resume().catch(() => {});
+      }
+    } catch (_) {}
+  }
+  document.addEventListener("pointerdown", unlockAudioContextOnce, { passive: true });
+
+  function playNotificationSound() {
+    try {
+      const AudioCtx = global.AudioContext || global.webkitAudioContext;
+      if (!AudioCtx) return false;
+      if (!sharedAudioCtx) {
+        sharedAudioCtx = new AudioCtx();
+      }
+      if (sharedAudioCtx.state === "suspended") {
+        sharedAudioCtx.resume().catch(() => {});
+      }
+      const now = sharedAudioCtx.currentTime;
+
+      // Crisp two-note crystal chime (E5 -> B5)
+      const notes = [
+        { freq: 659.25, start: 0, dur: 0.14, gain: 0.16 },
+        { freq: 987.77, start: 0.11, dur: 0.24, gain: 0.20 }
+      ];
+      notes.forEach((n) => {
+        const osc = sharedAudioCtx.createOscillator();
+        const env = sharedAudioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(n.freq, now + n.start);
+        env.gain.setValueAtTime(0.0001, now + n.start);
+        env.gain.exponentialRampToValueAtTime(n.gain, now + n.start + 0.018);
+        env.gain.exponentialRampToValueAtTime(0.0001, now + n.start + n.dur);
+        osc.connect(env);
+        env.connect(sharedAudioCtx.destination);
+        osc.start(now + n.start);
+        osc.stop(now + n.start + n.dur + 0.02);
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function getSeenNotificationIds() {
+    try {
+      const raw = localStorage.getItem(SEEN_NOTIFS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed.map(String);
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  function syncNativeAndroidNotifyAuth() {
+    try {
+      if (!global.DuitKuNativeNotify || typeof global.DuitKuNativeNotify.configureAuth !== "function") {
+        return;
+      }
+      const token = getToken();
+      if (!token) return;
+      global.DuitKuNativeNotify.configureAuth({
+        apiBaseUrl: getApiBase() || "https://api-duitku.mukutist.my.id",
+        token,
+        seenIds: getSeenNotificationIds()
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
   /**
    * Registers Service Worker (`sw.js`) & subscribes device to RFC 8030 Web Push
-   * so Broadcast / Direct notifications pop straight onto the user's device OS tray
-   * even when the browser tab is minimized or closed.
+   * or configures Native Android `IMPORTANCE_HIGH` Heads-Up Notification channel + permission.
    */
   async function ensureDevicePushRegistered(vapidPublicKeyOverride = "") {
-    if (!isAuthenticated() || isAuthPage() || !isBrowserOnline()) return false;
+    if (!isAuthenticated() || isAuthPage()) return false;
 
-    // Cordova Android uses native `cordova-plugin-local-notification`
+    // 1. Cordova Android Native Heads-Up + Background Poller Plugin
+    if (global.DuitKuNativeNotify && typeof global.DuitKuNativeNotify.requestPermission === "function") {
+      const granted = await global.DuitKuNativeNotify.requestPermission();
+      syncNativeAndroidNotifyAuth();
+      return Boolean(granted);
+    }
+
+    // Fallback for legacy Cordova local-notification plugin if present
     const localNotif = global.cordova?.plugins?.notification?.local;
     if (localNotif && typeof localNotif.requestPermission === "function") {
       localNotif.requestPermission(() => {});
       return true;
     }
+
+    if (!isBrowserOnline()) return false;
 
     if (
       location.protocol === "file:" ||
@@ -494,21 +587,35 @@
   }
 
   /**
-   * Dispatches a real OS / Device System Notification (Cordova Android status-bar
-   * or Browser OS Notification with shared `tag` so Web Push & Poll never duplicate).
+   * Dispatches a real OS / Device System Notification:
+   * - On Cordova Android: Native `IMPORTANCE_HIGH` Heads-Up Pop-Up Banner at top of screen + System Sound + Vibration
+   * - On Web / PWA: OS Notification + Synthesized Chime Sound
    */
   function dispatchNativeDeviceNotification(n) {
     const tag = `duitku-notif-${n.id}`;
     const title = n.title || "DuitKu";
     const body = n.message || "";
 
-    // 1. Cordova Android Native Device Notification
+    // 1. Cordova Android Native Heads-Up Plugin (`IMPORTANCE_HIGH` + Sound + Vibration)
+    if (global.DuitKuNativeNotify && typeof global.DuitKuNativeNotify.show === "function") {
+      global.DuitKuNativeNotify.show({
+        id: n.id,
+        title,
+        text: body,
+        force: Boolean(n.force)
+      }).catch(() => {});
+      return;
+    }
+
+    // 2. Legacy Cordova local-notification fallback
     const localNotif = global.cordova?.plugins?.notification?.local;
     if (localNotif && typeof localNotif.schedule === "function") {
       localNotif.schedule({
         id: 20000 + (Math.abs(Number(n.id) || 1) % 10000),
         title,
         text: body,
+        sound: true,
+        priority: 2,
         foreground: true,
         wakeup: true,
         vibrate: true,
@@ -517,7 +624,8 @@
       return;
     }
 
-    // 2. Web / PWA OS System Notification
+    // 3. Web / PWA OS System Notification + Chime Sound
+    playNotificationSound();
     if ("Notification" in global && Notification.permission === "granted") {
       if ("serviceWorker" in navigator) {
         navigator.serviceWorker.ready
@@ -525,19 +633,20 @@
             reg.showNotification(title, {
               body,
               tag,
-              vibrate: [200, 100, 200],
-              renotify: false,
+              vibrate: [0, 260, 120, 260],
+              renotify: true,
+              silent: false,
               data: { id: n.id, url: "/index.html" }
             })
           )
           .catch(() => {
             try {
-              new Notification(title, { body, tag });
+              new Notification(title, { body, tag, silent: false });
             } catch (_) {}
           });
       } else {
         try {
-          new Notification(title, { body, tag });
+          new Notification(title, { body, tag, silent: false });
         } catch (_) {}
       }
     }
@@ -2025,13 +2134,28 @@
     checkCordovaAppUpdate(false);
   }
 
+  // Sync in-app state whenever the native background poller catches a new notification
+  global.addEventListener("duitku:native-notif-arrived", () => {
+    if (isAuthenticated() && !isAuthPage() && isBrowserOnline()) {
+      api.syncState().catch(() => {});
+    }
+  });
+
   // Cordova Android hardware backbutton & resume notification sync
   document.addEventListener(
     "deviceready",
     () => {
+      syncNativeAndroidNotifyAuth();
       ensureDevicePushRegistered().catch(() => {});
       checkCordovaAppUpdate(false);
-      document.addEventListener("resume", pollRealtimeNotifications, false);
+      document.addEventListener(
+        "resume",
+        () => {
+          syncNativeAndroidNotifyAuth();
+          pollRealtimeNotifications();
+        },
+        false
+      );
       document.addEventListener(
         "backbutton",
         (e) => {
@@ -2102,6 +2226,7 @@
     safeIconName,
     escapeHtml,
     showToast,
+    playNotificationSound,
     ensureDevicePushRegistered,
     checkCordovaAppUpdate,
     compareSemverClient,

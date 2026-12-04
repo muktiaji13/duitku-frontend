@@ -32,8 +32,9 @@ self.addEventListener("push", (event) => {
   const notifOptions = {
     body: payload.message,
     tag: payload.tag || `duitku-notif-${payload.id}`,
-    vibrate: [200, 100, 200],
-    renotify: false,
+    vibrate: [0, 260, 120, 260],
+    renotify: true,
+    silent: false,
     data: {
       id: payload.id,
       url: payload.url || "/index.html"

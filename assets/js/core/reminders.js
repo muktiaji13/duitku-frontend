@@ -121,14 +121,27 @@
   }
 
   function syncNativeCordovaSchedule(prefs = getPrefs()) {
+    const t1 = parseHourMinute(prefs.middayTime, 12);
+    const t2 = parseHourMinute(prefs.eveningTime, 21);
+
+    // Primary: DuitKu Native Android Heads-Up + Sound AlarmManager Plugin
+    if (global.DuitKuNativeNotify && typeof global.DuitKuNativeNotify.configureReminders === "function") {
+      global.DuitKuNativeNotify.configureReminders({
+        enabled: Boolean(prefs.enabled),
+        middayHour: t1.hour,
+        middayMinute: t1.minute,
+        eveningHour: t2.hour,
+        eveningMinute: t2.minute
+      }).catch(() => {});
+      return;
+    }
+
     const localNotif = global.cordova?.plugins?.notification?.local;
     if (!localNotif) return;
 
     localNotif.cancel([1012, 1021], () => {
       if (!prefs.enabled) return;
 
-      const t1 = parseHourMinute(prefs.middayTime, 12);
-      const t2 = parseHourMinute(prefs.eveningTime, 21);
       const msg1 = pickRandomMessage("midday");
       const msg2 = pickRandomMessage("evening");
 
@@ -138,6 +151,8 @@
           title: msg1.title,
           text: msg1.body,
           trigger: { every: { hour: t1.hour, minute: t1.minute } },
+          sound: true,
+          priority: 2,
           foreground: true,
           smallIcon: "res://icon",
           color: "#163D32"
@@ -147,6 +162,8 @@
           title: msg2.title,
           text: msg2.body,
           trigger: { every: { hour: t2.hour, minute: t2.minute } },
+          sound: true,
+          priority: 2,
           foreground: true,
           smallIcon: "res://icon",
           color: "#163D32"
@@ -156,6 +173,12 @@
   }
 
   async function requestPermission() {
+    if (global.DuitKuNativeNotify && typeof global.DuitKuNativeNotify.requestPermission === "function") {
+      const granted = await global.DuitKuNativeNotify.requestPermission();
+      if (granted) syncNativeCordovaSchedule();
+      return Boolean(granted);
+    }
+
     const localNotif = global.cordova?.plugins?.notification?.local;
     if (localNotif && typeof localNotif.requestPermission === "function") {
       return new Promise((resolve) => {
@@ -184,24 +207,43 @@
       global.DuitKu.showToast(`${msg.title} — ${msg.body}`, "info", 5500);
     }
 
-    // 2. Also dispatch native OS / Browser notification or Cordova immediate notification
+    // 2. Cordova Android Native Heads-Up Banner + System Sound
+    if (global.DuitKuNativeNotify && typeof global.DuitKuNativeNotify.show === "function") {
+      global.DuitKuNativeNotify.show({
+        id: 1099,
+        numericId: 1099,
+        title: msg.title,
+        text: msg.body,
+        force: true
+      }).catch(() => {});
+      return msg;
+    }
+
     const localNotif = global.cordova?.plugins?.notification?.local;
     if (localNotif) {
       localNotif.schedule({
         id: 1099,
         title: msg.title,
         text: msg.body,
+        sound: true,
+        priority: 2,
         foreground: true,
         color: "#163D32"
       });
       return msg;
     }
 
+    // 3. Web Browser Chime + OS Notification
+    if (global.DuitKu && typeof global.DuitKu.playNotificationSound === "function") {
+      global.DuitKu.playNotificationSound();
+    }
+
     if ("Notification" in global && Notification.permission === "granted") {
       try {
         const n = new Notification(msg.title, {
           body: msg.body,
-          tag: `duitku-reminder-${slot}`
+          tag: `duitku-reminder-${slot}`,
+          silent: false
         });
         n.onclick = () => {
           global.focus();
