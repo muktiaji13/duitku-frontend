@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>DuitKu — Perencanaan &amp; Batas Anggaran</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/tailwind-config.js"></script>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+</head>
+<body class="bg-surface font-body-md text-on-surface antialiased">
+  <aside id="app-sidebar"></aside>
+
+  <div class="lg:pl-64 min-h-screen flex flex-col">
+    <header id="app-header"></header>
+
+    <main class="flex-1 pt-16 pb-28 lg:pb-space-xl bg-surface">
+      <div class="w-full max-w-7xl mx-auto px-margin lg:px-gutter-desktop py-space-md lg:py-space-lg flex flex-col gap-space-md lg:gap-space-lg">
+        <!-- Mobile Sub-Tab Switcher -->
+        <div class="flex lg:hidden items-center p-1 bg-surface-container-high rounded-full w-full shadow-sm">
+          <a href="anggaran.html" class="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full bg-primary-container text-secondary-container font-label-md text-label-md">
+            <span class="material-symbols-outlined text-[18px]">track_changes</span>
+            <span>Anggaran &amp; Batas</span>
+          </a>
+          <a href="pengaturan.html" class="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full text-on-surface-variant font-label-md text-label-md hover:text-on-surface">
+            <span class="material-symbols-outlined text-[18px]">tune</span>
+            <span>Pengaturan Profil</span>
+          </a>
+        </div>
+
+        <!-- Header Section -->
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-space-md">
+          <div>
+            <div class="flex items-center gap-2 mb-1">
+              <span id="budget-period-header" class="font-label-sm text-label-sm uppercase tracking-wider text-secondary font-bold">Periode Berjalan</span>
+              <span class="w-1 h-1 rounded-full bg-outline"></span>
+              <span id="budget-days-left" class="font-label-sm text-label-sm text-on-surface-variant">Bulan Aktif</span>
+            </div>
+            <h1 class="font-headline-lg-mobile lg:font-headline-xl text-primary tracking-tight">Perencanaan &amp; Batas Anggaran</h1>
+            <p class="font-body-sm lg:font-body-md text-on-surface-variant mt-1">Atur batas pengeluaran per kategori kebutuhan dan pantau sisa kuota secara real-time.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-space-sm">
+            <div class="bg-surface-container-high rounded-full p-1 flex items-center shadow-sm">
+              <button data-scale="1" class="budget-period-btn px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-lowest text-primary shadow-sm font-semibold transition-all" type="button">Bulanan</button>
+              <button data-scale="0.25" class="budget-period-btn px-3.5 py-1.5 rounded-full font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-all" type="button">Mingguan</button>
+              <button data-scale="6" class="budget-period-btn px-3.5 py-1.5 rounded-full font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-all" type="button">6 Bulan</button>
+            </div>
+            <button id="btn-open-budget-modal" class="flex items-center gap-2 bg-primary-container text-on-primary font-label-md text-label-md py-2.5 px-space-md rounded-xl shadow-[0_8px_16px_rgba(22,61,50,0.15)] hover:bg-primary transition-all" type="button">
+              <span class="material-symbols-outlined text-[18px]">add_circle</span>
+              <span>+ Buat Anggaran</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Top Summary Overview Banner -->
+        <div class="relative bg-surface-container-lowest rounded-2xl p-space-md lg:p-space-lg shadow-sm overflow-hidden">
+          <div class="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-secondary-container/40 blur-3xl pointer-events-none"></div>
+          <div class="relative z-10 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-space-lg">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-space-md lg:w-7/12">
+              <div class="bg-surface-container-low/70 rounded-xl p-space-md flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="font-label-sm text-label-sm text-on-surface-variant font-medium">Batas Total Anggaran</span>
+                  <span class="material-symbols-outlined text-primary text-[18px]">account_balance</span>
+                </div>
+                <div>
+                  <div class="flex items-baseline gap-1">
+                    <span class="font-label-md text-label-md text-outline font-semibold">Rp</span>
+                    <span id="summary-limit" class="font-numeric-display-mobile lg:font-numeric-display text-primary tracking-tight tabular-nums">0</span>
+                  </div>
+                  <p class="font-body-sm text-body-sm text-on-surface-variant mt-1">Akumulasi pos aktif</p>
+                </div>
+              </div>
+
+              <div class="bg-surface-container-low/70 rounded-xl p-space-md flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="font-label-sm text-label-sm text-on-surface-variant font-medium">Total Terpakai</span>
+                  <span class="w-2 h-2 rounded-full bg-secondary"></span>
+                </div>
+                <div>
+                  <div class="flex items-baseline gap-1">
+                    <span class="font-label-md text-label-md text-outline font-semibold">Rp</span>
+                    <span id="summary-spent" class="font-numeric-display-mobile lg:font-numeric-display text-primary tracking-tight tabular-nums">0</span>
+                  </div>
+                  <div class="mt-1">
+                    <span id="summary-status-badge" class="font-label-sm text-label-sm px-2 py-0.5 rounded-full bg-secondary-container text-primary font-bold">0% Terkendali</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="bg-secondary-container/60 rounded-xl p-space-md flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="font-label-sm text-label-sm text-on-secondary-fixed-variant font-semibold">Sisa Kuota Aman</span>
+                  <span class="material-symbols-outlined text-secondary text-[18px]">verified_user</span>
+                </div>
+                <div>
+                  <div class="flex items-baseline gap-1">
+                    <span class="font-label-md text-label-md text-on-secondary-fixed-variant font-semibold">Rp</span>
+                    <span id="summary-remaining" class="font-numeric-display-mobile lg:font-numeric-display text-primary tracking-tight tabular-nums">0</span>
+                  </div>
+                  <p id="summary-daily-allowance" class="font-body-sm text-body-sm text-secondary font-medium mt-1">Belum ada kuota aktif</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Gauge Bar -->
+            <div class="lg:w-5/12 flex flex-col justify-center bg-surface-container-high/40 rounded-xl p-space-md">
+              <div class="flex items-center justify-between mb-3">
+                <span class="font-label-md text-label-md text-primary font-bold">Status Pemakaian Total</span>
+                <span id="gauge-pct-label" class="font-numeric-md text-numeric-md text-primary tabular-nums">0% <span class="font-body-sm text-body-sm text-on-surface-variant font-normal">/ 100%</span></span>
+              </div>
+              <div class="relative w-full h-4 bg-surface-container-highest rounded-full overflow-visible mb-5 mt-3">
+                <div id="gauge-fill" class="absolute left-0 top-0 h-full bg-secondary rounded-full transition-all duration-500" style="width: 0%;"></div>
+                <div class="absolute top-0 bottom-0 w-0.5 bg-outline z-20" style="left: 80%;">
+                  <div class="absolute -top-5 -translate-x-1/2 flex flex-col items-center">
+                    <span class="font-label-sm text-label-sm text-outline font-bold leading-none">80%</span>
+                    <span class="material-symbols-outlined text-outline text-[12px] leading-none">arrow_drop_down</span>
+                  </div>
+                </div>
+                <div class="absolute top-0 bottom-0 w-0.5 bg-error z-20" style="left: 99%;">
+                  <div class="absolute -top-5 -translate-x-1/2 flex flex-col items-center">
+                    <span class="font-label-sm text-label-sm text-error font-bold leading-none">Limit</span>
+                    <span class="material-symbols-outlined text-error text-[12px] leading-none">arrow_drop_down</span>
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center justify-between text-on-surface-variant font-body-sm text-body-sm pt-1 tabular-nums">
+                <span id="gauge-spent-legend" class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-secondary"></span> Posisi: Rp 0</span>
+                <span id="gauge-limit-legend" class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-error"></span> Maks: Rp 0</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mosaic: Category Cards (8 cols) + 50-30-20 Framework (4 cols) -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-space-lg items-start">
+          <div class="xl:col-span-8 flex flex-col gap-space-md">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-space-sm">
+                <span class="material-symbols-outlined text-primary text-[22px]">category</span>
+                <h2 class="font-headline-sm lg:font-headline-md text-primary font-bold">Rincian Alokasi Kategori</h2>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="font-label-sm text-label-sm text-on-surface-variant hidden sm:inline">Urutkan:</span>
+                <select id="budget-sort-select" class="bg-surface-container-lowest font-label-md text-label-md text-on-surface rounded-lg px-2.5 py-1.5 outline-none shadow-sm cursor-pointer">
+                  <option value="pct_desc">Persentase Terpakai</option>
+                  <option value="rem_asc">Sisa Terendah</option>
+                  <option value="limit_desc">Limit Terbesar</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="budget-cards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-space-md"></div>
+          </div>
+
+          <!-- Right Panel: 50-30-20 Financial Rule -->
+          <div class="xl:col-span-4 flex flex-col gap-space-md">
+            <div class="bg-surface-container-lowest rounded-2xl p-space-md lg:p-space-lg shadow-sm">
+              <div class="flex items-center gap-space-sm mb-3">
+                <div class="w-10 h-10 rounded-xl bg-primary-container text-secondary-container flex items-center justify-center">
+                  <span class="material-symbols-outlined text-[20px]">psychology</span>
+                </div>
+                <div>
+                  <h3 class="font-headline-sm text-headline-sm text-primary">Aturan Keuangan 50-30-20</h3>
+                  <span class="font-label-sm text-label-sm text-secondary font-bold">Panduan Alokasi Ideal</span>
+                </div>
+              </div>
+              <p class="font-body-sm lg:font-body-md text-on-surface-variant mb-space-md">
+                Proporsi acuan dari target pemasukan atau total anggaranmu agar arus kas tetap seimbang setiap bulan:
+              </p>
+
+              <div class="space-y-space-sm">
+                <div class="bg-surface-container-low/60 rounded-xl p-3 flex flex-col gap-1.5">
+                  <div class="flex items-center justify-between">
+                    <span class="font-label-md text-label-md text-primary font-bold flex items-center gap-1.5">
+                      <span class="w-2.5 h-2.5 rounded-full bg-primary inline-block"></span>
+                      50% Kebutuhan Pokok
+                    </span>
+                    <span id="rule-needs-val" class="font-numeric-md text-numeric-md text-primary tabular-nums">Rp 0</span>
+                  </div>
+                  <p class="font-body-sm text-body-sm text-on-surface-variant">Makan harian, transportasi, tagihan listrik, air, &amp; kewajiban utama.</p>
+                  <div class="w-full h-1.5 bg-surface-container-highest rounded-full overflow-hidden">
+                    <div class="h-full bg-primary rounded-full" style="width: 50%;"></div>
+                  </div>
+                </div>
+
+                <div class="bg-surface-container-low/60 rounded-xl p-3 flex flex-col gap-1.5">
+                  <div class="flex items-center justify-between">
+                    <span class="font-label-md text-label-md text-primary font-bold flex items-center gap-1.5">
+                      <span class="w-2.5 h-2.5 rounded-full bg-surface-tint inline-block"></span>
+                      30% Gaya Hidup &amp; Keinginan
+                    </span>
+                    <span id="rule-wants-val" class="font-numeric-md text-numeric-md text-primary tabular-nums">Rp 0</span>
+                  </div>
+                  <p class="font-body-sm text-body-sm text-on-surface-variant">Hiburan, belanja non-esensial, langganan digital, dan rekreasi.</p>
+                  <div class="w-full h-1.5 bg-surface-container-highest rounded-full overflow-hidden">
+                    <div class="h-full bg-surface-tint rounded-full" style="width: 30%;"></div>
+                  </div>
+                </div>
+
+                <div class="bg-secondary-container/40 rounded-xl p-3 flex flex-col gap-1.5">
+                  <div class="flex items-center justify-between">
+                    <span class="font-label-md text-label-md text-primary font-bold flex items-center gap-1.5">
+                      <span class="w-2.5 h-2.5 rounded-full bg-secondary inline-block"></span>
+                      20% Tabungan &amp; Investasi
+                    </span>
+                    <span id="rule-savings-val" class="font-numeric-md text-numeric-md text-primary font-bold tabular-nums">Rp 0</span>
+                  </div>
+                  <p class="font-body-sm text-body-sm text-on-surface-variant">Dana darurat, tabungan berjangka, dan instrumen investasi.</p>
+                  <div class="w-full h-1.5 bg-surface-container-highest rounded-full overflow-hidden">
+                    <div class="h-full bg-secondary rounded-full" style="width: 20%;"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-primary-container text-on-primary rounded-2xl p-space-md relative overflow-hidden shadow-sm">
+              <div class="absolute -right-10 -bottom-10 w-36 h-36 bg-secondary-container/10 rounded-full blur-2xl pointer-events-none"></div>
+              <div class="flex items-center gap-2 mb-2">
+                <span class="material-symbols-outlined text-secondary-container text-[20px]">tips_and_updates</span>
+                <h4 class="font-headline-sm text-headline-sm text-on-primary font-bold" id="budget-tips-title">Rekomendasi Keuangan</h4>
+              </div>
+              <p id="budget-tips-body" class="font-body-sm text-body-sm text-inverse-on-surface leading-relaxed">
+                Buat pos anggaran per kategori untuk memantau batas pengeluaran secara otomatis setiap kali mencatat transaksi.
+              </p>
+              <button id="btn-apply-saving-tip" class="mt-space-md bg-secondary-container text-primary font-label-md text-label-md py-2 px-3 rounded-lg hover:bg-secondary-fixed transition-all font-bold" type="button">
+                + Tambah Pos Anggaran
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal: Buat / Edit Anggaran -->
+  <div id="modal-budget" data-modal class="fixed inset-0 bg-primary/40 backdrop-blur-sm z-[60] hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-surface-container-lowest w-full max-w-lg rounded-t-2xl sm:rounded-2xl p-space-lg shadow-2xl animate-modal-in">
+      <div class="flex items-center justify-between pb-space-sm mb-space-md">
+        <div class="flex items-center gap-2">
+          <div class="w-9 h-9 rounded-xl bg-secondary-container flex items-center justify-center text-primary">
+            <span class="material-symbols-outlined text-[20px]">add_chart</span>
+          </div>
+          <h3 id="modal-budget-title" class="font-headline-md text-headline-md text-primary font-bold">Buat Anggaran Baru</h3>
+        </div>
+        <button data-budget-close class="w-8 h-8 rounded-full hover:bg-surface-container flex items-center justify-center text-on-surface-variant" type="button">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </div>
+      <form id="budget-form" class="flex flex-col gap-space-md" novalidate>
+        <div data-field-group>
+          <label class="font-label-md text-label-md text-primary font-semibold block mb-1.5" for="budget-name-input">Nama Kategori / Pos</label>
+          <input id="budget-name-input" data-field-box class="w-full bg-surface-container-low rounded-lg px-3 py-2.5 text-on-surface font-body-md text-body-md outline-none focus:ring-2 focus:ring-secondary-container" placeholder="Misal: Makanan & Minuman, Transportasi, Tagihan..." type="text" />
+        </div>
+        <div data-field-group>
+          <label class="font-label-md text-label-md text-primary font-semibold block mb-1.5" for="budget-limit-input">Batas / Target Bulanan (Rp)</label>
+          <div data-field-box class="relative rounded-lg bg-surface-container-low focus-within:ring-2 focus-within:ring-secondary-container">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 font-numeric-md text-numeric-md text-outline">Rp</span>
+            <input id="budget-limit-input" class="w-full bg-transparent rounded-lg pl-10 pr-3 py-2.5 font-numeric-md text-numeric-md text-primary outline-none" placeholder="500000" min="1" type="number" />
+          </div>
+        </div>
+        <div id="budget-saved-wrapper" class="hidden" data-field-group>
+          <label class="font-label-md text-label-md text-primary font-semibold block mb-1.5" for="budget-base-spent-input">Dana Terkumpul Saat Ini (Rp)</label>
+          <div data-field-box class="relative rounded-lg bg-surface-container-low focus-within:ring-2 focus-within:ring-secondary-container">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 font-numeric-md text-numeric-md text-outline">Rp</span>
+            <input id="budget-base-spent-input" class="w-full bg-transparent rounded-lg pl-10 pr-3 py-2.5 font-numeric-md text-numeric-md text-primary outline-none" placeholder="0" min="0" type="number" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-space-sm">
+          <div>
+            <label class="font-label-md text-label-md text-primary font-semibold block mb-1.5" for="budget-icon-input">Pilih Ikon</label>
+            <select id="budget-icon-input" class="w-full bg-surface-container-low rounded-lg px-3 py-2.5 text-on-surface font-body-md text-body-md outline-none">
+              <option value="restaurant">Makanan &amp; Minuman</option>
+              <option value="directions_car">Transportasi</option>
+              <option value="bolt">Tagihan &amp; Utilitas</option>
+              <option value="shopping_bag">Belanja</option>
+              <option value="local_cafe">Hiburan &amp; Gaya Hidup</option>
+              <option value="medical_services">Kesehatan</option>
+              <option value="menu_book">Pendidikan</option>
+              <option value="savings">Tabungan &amp; Investasi</option>
+            </select>
+          </div>
+          <div>
+            <label class="font-label-md text-label-md text-primary font-semibold block mb-1.5" for="budget-rule-input">Kelompok 50-30-20</label>
+            <select id="budget-rule-input" class="w-full bg-surface-container-low rounded-lg px-3 py-2.5 text-on-surface font-body-md text-body-md outline-none">
+              <option value="50% Kebutuhan Pokok">50% Kebutuhan Pokok</option>
+              <option value="30% Gaya Hidup & Keinginan">30% Gaya Hidup &amp; Keinginan</option>
+              <option value="20% Tabungan & Investasi">20% Tabungan &amp; Investasi</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex items-center gap-space-sm pt-2">
+          <button id="budget-delete-btn" class="hidden px-3.5 py-2.5 rounded-lg bg-error-container text-on-error-container font-label-md text-label-md font-semibold hover:opacity-90 flex items-center justify-center gap-1" type="button">Hapus</button>
+          <button data-budget-close class="flex-1 py-2.5 rounded-lg bg-surface-container text-on-surface font-label-md text-label-md" type="button">Batal</button>
+          <button id="budget-save-btn" class="flex-1 py-2.5 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md font-semibold hover:bg-primary flex items-center justify-center gap-1.5" type="submit">Simpan Anggaran</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <nav id="app-mobile-nav"></nav>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/core/duitku.js"></script>
+  <script src="assets/js/core/reminders.js"></script>
+  <script src="assets/js/pages/anggaran.js"></script>
+</body>
+</html>

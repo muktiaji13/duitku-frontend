@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>DuitKu — Masuk ke Akun</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/tailwind-config.js"></script>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+</head>
+<body class="bg-surface font-body-md text-on-surface antialiased min-h-screen flex flex-col justify-center py-space-lg px-margin lg:px-gutter-desktop">
+  <div class="w-full max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-stretch">
+    <!-- Left Brand Bento Showcase (Desktop) -->
+    <div class="hidden lg:flex lg:col-span-6 relative overflow-hidden rounded-2xl bg-primary-container text-on-primary p-space-xl flex-col justify-between shadow-xl">
+      <div class="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-secondary-container/15 blur-3xl pointer-events-none"></div>
+      <div class="absolute -left-16 -bottom-16 w-56 h-56 rounded-full bg-secondary-container/10 blur-2xl pointer-events-none"></div>
+
+      <div class="relative z-10">
+        <div class="flex items-center gap-space-sm mb-space-xl">
+          <div class="w-11 h-11 rounded-xl bg-secondary-container/20 flex items-center justify-center">
+            <span class="material-symbols-outlined text-secondary-container text-[24px]">account_balance_wallet</span>
+          </div>
+          <div>
+            <span class="font-headline-md text-headline-md font-bold tracking-tight text-on-primary block leading-none">DuitKu</span>
+            <span class="font-label-sm text-label-sm text-on-primary-container font-medium block mt-0.5">Uangmu, Kendalimu</span>
+          </div>
+        </div>
+
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-container/20 text-secondary-container font-label-sm text-label-sm font-semibold mb-space-md">
+          <span class="w-2 h-2 rounded-full bg-secondary-container animate-pulse"></span>
+          Tersinkronisasi Real-Time di Cloud
+        </span>
+
+        <h1 class="font-headline-xl text-headline-xl text-on-primary tracking-tight leading-tight">
+          Kelola pemasukan, pengeluaran, &amp; anggaran lebih terarah.
+        </h1>
+        <p class="font-body-lg text-body-lg text-on-primary-container mt-space-md leading-relaxed">
+          Aplikasi pencatatan keuangan pribadi yang rapi dan cepat. Pantau arus kas harian, distribusi pengeluaran, dan batas anggaran dalam satu dasbor terpadu.
+        </p>
+      </div>
+
+      <div class="relative z-10 grid grid-cols-2 gap-space-sm mt-space-xl pt-space-lg border-t border-on-primary-container/20">
+        <div class="rounded-xl bg-tertiary-container/80 p-space-md">
+          <div class="flex items-center gap-2 text-secondary-container mb-1">
+            <span class="material-symbols-outlined text-[18px]">insights</span>
+            <span class="font-label-sm text-label-sm font-semibold">Arus Kas Akurat</span>
+          </div>
+          <p class="font-body-sm text-body-sm text-inverse-on-surface">Grafik pemasukan &amp; pengeluaran terhitung otomatis.</p>
+        </div>
+        <div class="rounded-xl bg-tertiary-container/80 p-space-md">
+          <div class="flex items-center gap-2 text-secondary-container mb-1">
+            <span class="material-symbols-outlined text-[18px]">verified_user</span>
+            <span class="font-label-sm text-label-sm font-semibold">Keamanan OTP &amp; Google</span>
+          </div>
+          <p class="font-body-sm text-body-sm text-inverse-on-surface">Masuk cepat via Google atau verifikasi kode OTP resmi.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Login Card -->
+    <div class="lg:col-span-6 bg-surface-container-lowest rounded-2xl p-space-lg lg:p-space-xl shadow-sm flex flex-col justify-center">
+      <!-- Mobile Brand Header -->
+      <div class="flex lg:hidden items-center justify-between mb-space-lg">
+        <div class="flex items-center gap-space-sm">
+          <div class="w-10 h-10 rounded-xl bg-primary-container flex items-center justify-center">
+            <span class="material-symbols-outlined text-secondary-container text-[22px]">account_balance_wallet</span>
+          </div>
+          <div>
+            <span class="font-headline-md text-headline-md font-bold text-primary block leading-none">DuitKu</span>
+            <span class="font-label-sm text-label-sm text-on-surface-variant block mt-0.5">Uangmu, Kendalimu</span>
+          </div>
+        </div>
+        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm font-semibold">
+          <span class="w-1.5 h-1.5 rounded-full bg-secondary"></span> Cloud Sync
+        </span>
+      </div>
+
+      <div class="mb-space-md">
+        <span class="font-label-sm text-label-sm uppercase tracking-wider text-secondary font-bold">Selamat Datang Kembali</span>
+        <h2 class="font-headline-lg-mobile lg:font-headline-lg text-primary tracking-tight mt-0.5">Masuk ke Akun DuitKu</h2>
+        <p class="font-body-md text-body-md text-on-surface-variant mt-1">Masuk dengan akun Google atau gunakan email dan kata sandi kamu.</p>
+      </div>
+
+      <!-- Google OAuth Button -->
+      <a href="/api/auth/google" id="btn-google-login" class="w-full min-h-[48px] rounded-xl bg-surface-container-lowest border border-outline-variant/60 hover:bg-surface-container-low text-on-surface font-label-md text-label-md font-semibold flex items-center justify-center gap-2.5 shadow-sm transition-all active:scale-[0.99]">
+        <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+          <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+        </svg>
+        <span>Lanjutkan dengan Google</span>
+      </a>
+
+      <div class="relative flex items-center my-space-md">
+        <div class="flex-grow border-t border-surface-container-highest"></div>
+        <span class="px-3 font-label-sm text-label-sm text-outline uppercase tracking-wider">atau masuk dengan email</span>
+        <div class="flex-grow border-t border-surface-container-highest"></div>
+      </div>
+
+      <form id="login-form" class="flex flex-col gap-space-md" novalidate>
+        <div class="flex flex-col" data-field-group>
+          <label class="font-label-md text-label-md text-primary font-semibold mb-1.5" for="login-email">Alamat Email</label>
+          <div data-field-box class="relative flex items-center bg-surface-container-low rounded-xl px-space-md py-3 focus-within:ring-2 focus-within:ring-secondary-container focus-within:bg-surface-container-lowest transition-all">
+            <span class="material-symbols-outlined text-on-surface-variant text-[20px] mr-2.5">mail</span>
+            <input id="login-email" type="email" autocomplete="email" placeholder="nama@email.com" class="w-full bg-transparent font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="flex flex-col" data-field-group>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="font-label-md text-label-md text-primary font-semibold" for="login-password">Kata Sandi</label>
+            <button id="btn-open-forgot" type="button" class="font-label-sm text-label-sm text-secondary font-semibold hover:underline">Lupa kata sandi?</button>
+          </div>
+          <div data-field-box class="relative flex items-center bg-surface-container-low rounded-xl px-space-md py-3 focus-within:ring-2 focus-within:ring-secondary-container focus-within:bg-surface-container-lowest transition-all">
+            <span class="material-symbols-outlined text-on-surface-variant text-[20px] mr-2.5">lock</span>
+            <input id="login-password" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi..." class="w-full bg-transparent font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none" />
+            <button id="toggle-pw-btn" type="button" class="text-on-surface-variant hover:text-primary ml-2 flex items-center justify-center" aria-label="Tampilkan sandi">
+              <span id="toggle-pw-icon" class="material-symbols-outlined text-[20px]">visibility</span>
+            </button>
+          </div>
+        </div>
+
+        <button id="login-submit-btn" type="submit" class="mt-1 w-full min-h-[52px] rounded-xl bg-primary-container hover:bg-primary text-on-primary font-headline-sm text-headline-sm flex items-center justify-center gap-2 shadow-[0_8px_16px_rgba(22,61,50,0.18)] transition-all active:scale-[0.99]">
+          <span class="material-symbols-outlined text-[20px]">login</span>
+          <span>Masuk Sekarang</span>
+        </button>
+      </form>
+
+      <div class="mt-space-lg pt-space-md border-t border-surface-container flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
+        <span class="font-body-md text-body-md text-on-surface-variant">Belum punya akun DuitKu?</span>
+        <a href="register.html" class="inline-flex items-center gap-1 font-label-md text-label-md text-secondary font-bold hover:underline">
+          <span>Daftar Akun Baru</span>
+          <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+        </a>
+      </div>
+
+      <p class="mt-space-md text-center font-label-sm text-label-sm text-outline">
+        Butuh bantuan? Hubungi <a href="mailto:support_duitku@mukutist.my.id" class="text-secondary font-semibold hover:underline">support_duitku@mukutist.my.id</a>
+      </p>
+    </div>
+  </div>
+
+  <!-- Modal 1: First-Time Google Login Username Confirmation -->
+  <div id="google-welcome-modal" data-modal class="fixed inset-0 z-[70] bg-primary/50 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-surface-container-lowest w-full max-w-md rounded-2xl p-space-lg shadow-2xl flex flex-col gap-space-md animate-modal-in">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-secondary-container text-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[24px]">verified_user</span>
+        </div>
+        <div>
+          <h3 class="font-headline-md text-headline-md text-primary font-bold">Konfirmasi Profil Akun</h3>
+          <p class="font-body-sm text-body-sm text-on-surface-variant">Akun Google berhasil terhubung. Sesuaikan nama tampilanmu.</p>
+        </div>
+      </div>
+
+      <form id="google-setup-form" class="flex flex-col gap-space-sm" novalidate>
+        <div class="flex flex-col">
+          <label class="font-label-sm text-label-sm text-on-surface-variant mb-1">Email Google Terhubung</label>
+          <div class="px-3.5 py-2.5 rounded-xl bg-surface-container text-on-surface-variant font-body-md text-body-md flex items-center justify-between">
+            <span id="google-setup-email" class="truncate"></span>
+            <span class="font-label-sm text-label-sm text-secondary font-bold shrink-0 ml-2">Terverifikasi</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col" data-field-group>
+          <label class="font-label-md text-label-md text-primary font-semibold mb-1" for="google-setup-name">Username / Nama Tampilan</label>
+          <input id="google-setup-name" data-field-box type="text" class="w-full bg-surface-container-low px-3.5 py-2.5 rounded-xl font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary-container" placeholder="Masukkan nama panggilan / username..." />
+        </div>
+
+        <div class="flex flex-col" data-field-group>
+          <label class="font-label-md text-label-md text-primary font-semibold mb-1" for="google-setup-role">Profesi / Pekerjaan <span class="text-outline font-normal">(opsional)</span></label>
+          <input id="google-setup-role" data-field-box type="text" class="w-full bg-surface-container-low px-3.5 py-2.5 rounded-xl font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary-container" placeholder="Karyawan / Freelancer / Pribadi" />
+        </div>
+
+        <button id="google-setup-submit" type="submit" class="mt-2 w-full py-3 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-headline-sm text-headline-sm flex items-center justify-center gap-2 shadow-md transition-all">
+          <span>Simpan &amp; Masuk ke Beranda</span>
+          <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 2: Forgot Password via Resend Email OTP -->
+  <div id="forgot-modal" data-modal class="fixed inset-0 z-[70] bg-primary/50 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-surface-container-lowest w-full max-w-md rounded-2xl p-space-lg shadow-2xl flex flex-col gap-space-md animate-modal-in">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-secondary-container text-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-[20px]">lock_reset</span>
+          </div>
+          <h3 class="font-headline-sm text-headline-sm text-primary font-bold">Atur Ulang Kata Sandi</h3>
+        </div>
+        <button data-forgot-close type="button" class="w-8 h-8 rounded-full hover:bg-surface-container flex items-center justify-center text-on-surface-variant">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </div>
+
+      <!-- Step A: Request OTP -->
+      <form id="forgot-request-form" class="flex flex-col gap-space-sm" novalidate>
+        <p class="font-body-sm text-body-sm text-on-surface-variant">
+          Masukkan alamat email akunmu. Kami akan mengirimkan 6 digit kode OTP ke email tersebut.
+        </p>
+        <div class="flex flex-col" data-field-group>
+          <label class="font-label-md text-label-md text-primary font-semibold mb-1" for="forgot-email">Alamat Email</label>
+          <input id="forgot-email" data-field-box type="email" placeholder="nama@email.com" class="w-full bg-surface-container-low px-3.5 py-2.5 rounded-xl font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary-container" />
+        </div>
+        <div class="flex items-center gap-space-sm pt-2">
+          <button data-forgot-close type="button" class="flex-1 py-2.5 rounded-xl bg-surface-container text-on-surface font-label-md text-label-md">Batal</button>
+          <button id="forgot-send-btn" type="submit" class="flex-1 py-2.5 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md font-semibold flex items-center justify-center gap-1.5">Kirim OTP</button>
+        </div>
+      </form>
+
+      <!-- Step B: Verify OTP & Set New Password -->
+      <form id="forgot-confirm-form" class="hidden flex-col gap-space-sm" novalidate>
+        <p class="font-body-sm text-body-sm text-on-surface-variant">
+          Masukkan 6 digit kode OTP yang dikirim ke <strong id="forgot-target-email" class="text-primary"></strong> beserta kata sandi baru.
+        </p>
+        <div class="flex flex-col" data-field-group>
+          <label class="font-label-md text-label-md text-primary font-semibold mb-1" for="forgot-otp">Kode OTP (6 Digit)</label>
+          <input id="forgot-otp" data-field-box type="text" inputmode="numeric" maxlength="6" placeholder="123456" class="w-full bg-surface-container-low px-3.5 py-2.5 rounded-xl font-numeric-md text-numeric-md tracking-widest text-center text-primary focus:outline-none focus:ring-2 focus:ring-secondary-container" />
+        </div>
+        <div class="flex flex-col" data-field-group>
+          <label class="font-label-md text-label-md text-primary font-semibold mb-1" for="forgot-new-password">Kata Sandi Baru</label>
+          <input id="forgot-new-password" data-field-box type="password" placeholder="Minimal 6 karakter" class="w-full bg-surface-container-low px-3.5 py-2.5 rounded-xl font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary-container" />
+        </div>
+        <div class="flex items-center gap-space-sm pt-2">
+          <button id="forgot-back-btn" type="button" class="px-4 py-2.5 rounded-xl bg-surface-container text-on-surface font-label-md text-label-md">Kembali</button>
+          <button id="forgot-confirm-btn" type="submit" class="flex-1 py-2.5 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md font-semibold flex items-center justify-center gap-1.5">Simpan Sandi Baru</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/core/duitku.js"></script>
+  <script src="assets/js/core/reminders.js"></script>
+  <script src="assets/js/pages/login.js"></script>
+</body>
+</html>

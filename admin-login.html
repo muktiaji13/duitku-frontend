@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>DuitKu — Masuk Panel Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/tailwind-config.js"></script>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+</head>
+<body class="bg-surface font-body-md text-on-surface antialiased min-h-screen flex flex-col justify-center py-space-lg px-margin lg:px-gutter-desktop">
+  <div class="w-full max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-stretch">
+    <!-- Left Info Card (Desktop) -->
+    <div class="hidden lg:flex lg:col-span-6 relative overflow-hidden rounded-2xl bg-primary-container text-on-primary p-space-xl flex-col justify-between shadow-xl">
+      <div class="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-secondary-container/15 blur-3xl pointer-events-none"></div>
+      <div class="absolute -left-16 -bottom-16 w-56 h-56 rounded-full bg-secondary-container/10 blur-2xl pointer-events-none"></div>
+
+      <div class="relative z-10">
+        <div class="flex items-center gap-space-sm mb-space-xl">
+          <div class="w-11 h-11 rounded-xl bg-secondary-container/20 flex items-center justify-center">
+            <span class="material-symbols-outlined text-secondary-container text-[24px]">admin_panel_settings</span>
+          </div>
+          <div>
+            <span class="font-headline-md text-headline-md font-bold tracking-tight text-on-primary block leading-none">DuitKu Admin</span>
+            <span class="font-label-sm text-label-sm text-on-primary-container font-medium block mt-0.5">Panel Pengujian &amp; Pemantauan Sistem</span>
+          </div>
+        </div>
+
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-container/20 text-secondary-container font-label-sm text-label-sm font-semibold mb-space-md">
+          <span class="material-symbols-outlined text-[15px]">shield_lock</span>
+          Tabel Akun Terpisah &amp; Privasi Finansial Aktif
+        </span>
+
+        <h1 class="font-headline-xl text-headline-xl text-on-primary tracking-tight leading-tight">
+          Uji fitur aplikasi &amp; pantau kesehatan data tanpa melanggar privasi pengguna.
+        </h1>
+        <p class="font-body-lg text-body-lg text-on-primary-container mt-space-md leading-relaxed">
+          Panel khusus Administrator untuk mengetes pengiriman notifikasi, memeriksa koneksi database TiDB &amp; layanan email, serta mengelola akun sesama Admin.
+        </p>
+      </div>
+
+      <div class="relative z-10 grid grid-cols-2 gap-space-sm mt-space-xl pt-space-lg border-t border-on-primary-container/20">
+        <div class="rounded-xl bg-tertiary-container/80 p-space-md">
+          <div class="flex items-center gap-2 text-secondary-container mb-1">
+            <span class="material-symbols-outlined text-[18px]">visibility_off</span>
+            <span class="font-label-sm text-label-sm font-semibold">Privasi Nominal 100%</span>
+          </div>
+          <p class="font-body-sm text-body-sm text-inverse-on-surface">Pemasukan, pengeluaran, &amp; saldo user tidak dapat diakses Admin.</p>
+        </div>
+        <div class="rounded-xl bg-tertiary-container/80 p-space-md">
+          <div class="flex items-center gap-2 text-secondary-container mb-1">
+            <span class="material-symbols-outlined text-[18px]">science</span>
+            <span class="font-label-sm text-label-sm font-semibold">Testing Lab Terpadu</span>
+          </div>
+          <p class="font-body-sm text-body-sm text-inverse-on-surface">Tes notifikasi ke diri sendiri, broadcast ke user, &amp; cek TiDB.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Admin Login Card -->
+    <div class="lg:col-span-6 bg-surface-container-lowest rounded-2xl p-space-lg lg:p-space-xl shadow-sm flex flex-col justify-center">
+      <div class="flex lg:hidden items-center justify-between mb-space-lg">
+        <div class="flex items-center gap-space-sm">
+          <div class="w-10 h-10 rounded-xl bg-primary-container flex items-center justify-center">
+            <span class="material-symbols-outlined text-secondary-container text-[22px]">admin_panel_settings</span>
+          </div>
+          <div>
+            <span class="font-headline-md text-headline-md font-bold text-primary block leading-none">DuitKu Admin</span>
+            <span class="font-label-sm text-label-sm text-on-surface-variant block mt-0.5">Panel Pengujian &amp; Sistem</span>
+          </div>
+        </div>
+        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm font-semibold">
+          <span class="material-symbols-outlined text-[14px]">verified_user</span> Admin Only
+        </span>
+      </div>
+
+      <div class="mb-space-lg">
+        <span class="font-label-sm text-label-sm uppercase tracking-wider text-secondary font-bold">Otorisasi Khusus</span>
+        <h2 class="font-headline-lg-mobile lg:font-headline-lg text-primary tracking-tight mt-0.5">Masuk Panel Admin</h2>
+        <p class="font-body-md text-body-md text-on-surface-variant mt-1">
+          Gunakan username atau email yang terdaftar pada tabel khusus Admin. Akun pengguna biasa tidak dapat masuk di sini.
+        </p>
+      </div>
+
+      <form id="admin-login-form" class="flex flex-col gap-space-md" novalidate>
+        <div class="flex flex-col" data-field-group>
+          <label class="font-label-md text-label-md text-primary font-semibold mb-1.5" for="admin-identifier">Username atau Email Admin</label>
+          <div data-field-box class="relative flex items-center bg-surface-container-low rounded-xl px-space-md py-3 focus-within:ring-2 focus-within:ring-secondary-container focus-within:bg-surface-container-lowest transition-all">
+            <span class="material-symbols-outlined text-on-surface-variant text-[20px] mr-2.5">badge</span>
+            <input id="admin-identifier" type="text" autocomplete="username" placeholder="admin atau admin@mukutist.my.id" class="w-full bg-transparent font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="flex flex-col" data-field-group>
+          <label class="font-label-md text-label-md text-primary font-semibold mb-1.5" for="admin-password">Kata Sandi Admin</label>
+          <div data-field-box class="relative flex items-center bg-surface-container-low rounded-xl px-space-md py-3 focus-within:ring-2 focus-within:ring-secondary-container focus-within:bg-surface-container-lowest transition-all">
+            <span class="material-symbols-outlined text-on-surface-variant text-[20px] mr-2.5">key</span>
+            <input id="admin-password" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi admin..." class="w-full bg-transparent font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none" />
+            <button id="admin-toggle-pw-btn" type="button" class="text-on-surface-variant hover:text-primary ml-2 flex items-center justify-center" aria-label="Tampilkan sandi">
+              <span id="admin-toggle-pw-icon" class="material-symbols-outlined text-[20px]">visibility</span>
+            </button>
+          </div>
+        </div>
+
+        <button id="admin-login-submit" type="submit" class="mt-1 w-full min-h-[52px] rounded-xl bg-primary-container hover:bg-primary text-on-primary font-headline-sm text-headline-sm flex items-center justify-center gap-2 shadow-[0_8px_16px_rgba(22,61,50,0.18)] transition-all active:scale-[0.99]">
+          <span class="material-symbols-outlined text-[20px]">shield_person</span>
+          <span>Masuk ke Panel Admin</span>
+        </button>
+      </form>
+
+      <div class="mt-space-lg pt-space-md border-t border-surface-container flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
+        <span class="font-body-sm text-body-sm text-on-surface-variant">Ingin masuk sebagai pengguna biasa?</span>
+        <a href="login.html" class="inline-flex items-center gap-1 font-label-md text-label-md text-secondary font-bold hover:underline">
+          <span class="material-symbols-outlined text-[18px]">arrow_back</span>
+          <span>Halaman Login Pengguna</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/core/admin-ui.js"></script>
+  <script src="assets/js/pages/admin-login.js"></script>
+</body>
+</html>

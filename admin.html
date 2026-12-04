@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>DuitKu — Panel Admin &amp; Testing Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/tailwind-config.js"></script>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+</head>
+<body class="bg-surface font-body-md text-on-surface antialiased selection:bg-secondary-container selection:text-on-secondary-container">
+  <!-- Desktop Admin Sidebar -->
+  <aside class="hidden lg:flex fixed left-0 top-0 h-full w-64 bg-surface-container-lowest z-50 flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
+    <div class="flex flex-col">
+      <div class="px-space-lg pt-space-lg pb-space-md">
+        <div class="flex items-center gap-space-sm">
+          <div class="w-10 h-10 rounded-xl bg-primary-container flex items-center justify-center">
+            <span class="material-symbols-outlined text-secondary-container text-[22px]">admin_panel_settings</span>
+          </div>
+          <div>
+            <span class="font-headline-md text-headline-md font-bold tracking-tight text-primary leading-none block">DuitKu</span>
+            <span class="font-label-sm text-label-sm text-secondary font-bold block mt-space-xs">Panel Administrator</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="px-space-md py-space-sm flex flex-col gap-1">
+        <a href="#sec-overview" data-admin-nav class="flex items-center gap-space-sm px-3.5 py-2.5 rounded-xl bg-secondary-container text-primary font-semibold transition-all">
+          <span class="material-symbols-outlined text-[20px]">monitoring</span>
+          <span class="font-body-md text-body-md">Ringkasan &amp; Sistem</span>
+        </a>
+        <a href="#sec-testing" data-admin-nav class="flex items-center gap-space-sm px-3.5 py-2.5 rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all">
+          <span class="material-symbols-outlined text-[20px]">science</span>
+          <span class="font-body-md text-body-md">Testing &amp; Notifikasi</span>
+        </a>
+        <a href="#sec-users" data-admin-nav class="flex items-center gap-space-sm px-3.5 py-2.5 rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all">
+          <span class="material-symbols-outlined text-[20px]">group</span>
+          <span class="font-body-md text-body-md">Data User (Aman)</span>
+        </a>
+        <a href="#sec-admins" data-admin-nav class="flex items-center gap-space-sm px-3.5 py-2.5 rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all">
+          <span class="material-symbols-outlined text-[20px]">shield_person</span>
+          <span class="font-body-md text-body-md">Kelola Akun Admin</span>
+        </a>
+      </nav>
+    </div>
+
+    <div class="p-space-md flex flex-col gap-2">
+      <a href="login.html" class="w-full py-2 px-3 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface-variant font-label-sm text-label-sm font-semibold flex items-center justify-center gap-1.5 transition-colors">
+        <span class="material-symbols-outlined text-[16px]">open_in_new</span>
+        <span>Ke Aplikasi Pengguna</span>
+      </a>
+      <div class="flex items-center gap-1.5">
+        <div class="flex-1 min-w-0 bg-surface-container-low rounded-xl p-space-sm flex items-center gap-space-sm">
+          <div class="w-9 h-9 rounded-full bg-primary-container flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-secondary-container text-[18px]">verified_user</span>
+          </div>
+          <div class="min-w-0 flex-1">
+            <p id="sidebar-admin-name" class="font-label-md text-label-md text-primary font-bold truncate">Administrator</p>
+            <p id="sidebar-admin-username" class="font-label-sm text-label-sm text-on-surface-variant truncate">@admin</p>
+          </div>
+        </div>
+        <button id="admin-logout-btn" title="Keluar Panel Admin" aria-label="Keluar Panel Admin" type="button" class="w-10 h-10 shrink-0 rounded-xl bg-surface-container-low hover:bg-error-container text-on-surface-variant hover:text-on-error-container flex items-center justify-center transition-colors">
+          <span class="material-symbols-outlined text-[19px]">logout</span>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content Wrapper -->
+  <div class="lg:pl-64 min-h-screen flex flex-col">
+    <!-- Top Header -->
+    <header class="fixed top-0 left-0 lg:left-64 right-0 h-16 bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40 flex items-center justify-between px-margin lg:px-gutter-desktop pt-safe">
+      <div class="flex items-center gap-space-sm">
+        <div class="w-9 h-9 rounded-xl bg-primary-container flex lg:hidden items-center justify-center">
+          <span class="material-symbols-outlined text-secondary-container text-[20px]">admin_panel_settings</span>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-headline-sm text-headline-sm text-primary font-bold tracking-tight">Panel Admin DuitKu</span>
+            <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm font-semibold">
+              <span class="w-1.5 h-1.5 rounded-full bg-secondary"></span> TiDB Sinkron
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-space-sm">
+        <button id="btn-refresh-admin" type="button" class="px-3 py-2 rounded-xl bg-surface-container-lowest hover:bg-surface-container text-primary font-label-md text-label-md font-semibold flex items-center gap-1.5 shadow-sm transition-colors">
+          <span class="material-symbols-outlined text-[18px]">sync</span>
+          <span class="hidden sm:inline">Sinkronkan Data</span>
+        </button>
+        <button id="mobile-admin-logout-btn" type="button" class="lg:hidden w-9 h-9 rounded-xl bg-surface-container-lowest hover:bg-error-container text-on-surface-variant hover:text-on-error-container flex items-center justify-center transition-colors" aria-label="Keluar Admin">
+          <span class="material-symbols-outlined text-[19px]">logout</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="flex-1 pt-20 lg:pt-24 pb-12 px-margin lg:px-gutter-desktop max-w-[1440px] w-full mx-auto flex flex-col gap-space-lg">
+      <!-- Mobile Quick Section Pills -->
+      <div class="flex lg:hidden items-center gap-2 overflow-x-auto pb-1">
+        <a href="#sec-overview" class="shrink-0 px-3 py-1.5 rounded-full bg-primary-container text-on-primary font-label-sm text-label-sm font-semibold">Sistem</a>
+        <a href="#sec-testing" class="shrink-0 px-3 py-1.5 rounded-full bg-surface-container-lowest text-primary font-label-sm text-label-sm font-semibold">Testing Lab</a>
+        <a href="#sec-users" class="shrink-0 px-3 py-1.5 rounded-full bg-surface-container-lowest text-primary font-label-sm text-label-sm font-semibold">Data User</a>
+        <a href="#sec-admins" class="shrink-0 px-3 py-1.5 rounded-full bg-surface-container-lowest text-primary font-label-sm text-label-sm font-semibold">Akun Admin</a>
+      </div>
+
+      <!-- Privacy Guarantee Banner -->
+      <section id="sec-overview" class="rounded-2xl bg-primary-container text-on-primary p-space-md lg:p-space-lg shadow-md relative overflow-hidden">
+        <div class="absolute -right-10 -top-10 w-44 h-44 rounded-full bg-secondary-container/15 blur-2xl pointer-events-none"></div>
+        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
+          <div class="flex items-start gap-3">
+            <div class="w-11 h-11 rounded-xl bg-secondary-container/20 text-secondary-container flex items-center justify-center shrink-0 mt-0.5">
+              <span class="material-symbols-outlined text-[24px]">shield_lock</span>
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h1 class="font-headline-md text-headline-md text-on-primary font-bold">Proteksi Privasi Finansial Pengguna Aktif</h1>
+                <span class="px-2.5 py-0.5 rounded-full bg-secondary-container text-primary font-label-sm text-label-sm font-bold">Zero Financial Access</span>
+              </div>
+              <p class="font-body-sm text-body-sm text-on-primary-container mt-1 max-w-3xl leading-relaxed">
+                Sesuai kebijakan privasi DuitKu, Admin dapat menguji fitur sistem, mengirim notifikasi, dan memeriksa jumlah baris data di TiDB, tetapi <strong>tidak dapat melihat nominal pemasukan, pengeluaran, anggaran, maupun saldo milik pengguna mana pun</strong>.
+              </p>
+            </div>
+          </div>
+          <div class="shrink-0 rounded-xl bg-tertiary-container/80 px-space-md py-2.5 text-left lg:text-right">
+            <span class="font-label-sm text-label-sm text-secondary-container block">Sesi Admin Aktif</span>
+            <span id="banner-admin-identity" class="font-label-md text-label-md text-on-primary font-bold">Memuat...</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Overview Bento Metrics -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-space-sm lg:gap-space-md">
+        <div class="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="font-label-md text-label-md text-on-surface-variant">Total Pengguna</span>
+            <div class="w-9 h-9 rounded-xl bg-secondary-container/60 text-primary flex items-center justify-center">
+              <span class="material-symbols-outlined text-[20px]">group</span>
+            </div>
+          </div>
+          <div class="mt-3">
+            <p id="stat-total-users" class="font-numeric-lg text-numeric-lg text-primary font-bold tabular-nums">0</p>
+            <p id="stat-users-breakdown" class="font-label-sm text-label-sm text-on-surface-variant mt-1">Memuat status akun...</p>
+          </div>
+        </div>
+
+        <div class="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="font-label-md text-label-md text-on-surface-variant">Baris Catatan DB</span>
+            <div class="w-9 h-9 rounded-xl bg-secondary-container/60 text-primary flex items-center justify-center">
+              <span class="material-symbols-outlined text-[20px]">database</span>
+            </div>
+          </div>
+          <div class="mt-3">
+            <p id="stat-total-records" class="font-numeric-lg text-numeric-lg text-primary font-bold tabular-nums">0</p>
+            <p id="stat-records-breakdown" class="font-label-sm text-label-sm text-on-surface-variant mt-1">Tanpa eksposur nominal</p>
+          </div>
+        </div>
+
+        <div class="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="font-label-md text-label-md text-on-surface-variant">Notifikasi Terkirim</span>
+            <div class="w-9 h-9 rounded-xl bg-secondary-container/60 text-primary flex items-center justify-center">
+              <span class="material-symbols-outlined text-[20px]">campaign</span>
+            </div>
+          </div>
+          <div class="mt-3">
+            <p id="stat-total-notifs" class="font-numeric-lg text-numeric-lg text-primary font-bold tabular-nums">0</p>
+            <p id="stat-otp-active" class="font-label-sm text-label-sm text-on-surface-variant mt-1">0 OTP aktif saat ini</p>
+          </div>
+        </div>
+
+        <div class="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="font-label-md text-label-md text-on-surface-variant">Kesehatan TiDB</span>
+            <div class="w-9 h-9 rounded-xl bg-secondary-container/60 text-secondary flex items-center justify-center">
+              <span class="material-symbols-outlined text-[20px]">cloud_done</span>
+            </div>
+          </div>
+          <div class="mt-3">
+            <p id="stat-tidb-latency" class="font-numeric-lg text-numeric-lg text-secondary font-bold tabular-nums">-- ms</p>
+            <p id="stat-services-summary" class="font-label-sm text-label-sm text-on-surface-variant mt-1">Memeriksa layanan...</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Service Configuration Strip -->
+      <section class="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm grid grid-cols-1 md:grid-cols-3 gap-space-sm">
+        <div class="p-3 rounded-xl bg-surface-container-low flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <span class="material-symbols-outlined text-primary text-[20px]">storage</span>
+            <div>
+              <p class="font-label-md text-label-md text-primary font-semibold">TiDB Cloud Cluster</p>
+              <p class="font-label-sm text-label-sm text-on-surface-variant">TLS 1.2 Terenkripsi</p>
+            </div>
+          </div>
+          <span id="badge-tidb-status" class="px-2.5 py-1 rounded-full bg-secondary-container text-primary font-label-sm text-label-sm font-bold">Aktif</span>
+        </div>
+
+        <div class="p-3 rounded-xl bg-surface-container-low flex items-center justify-between">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="material-symbols-outlined text-primary text-[20px]">forward_to_inbox</span>
+            <div class="min-w-0">
+              <p class="font-label-md text-label-md text-primary font-semibold">Resend Email OTP</p>
+              <p id="label-email-from" class="font-label-sm text-label-sm text-on-surface-variant truncate">noreply@email.mukutist.my.id</p>
+            </div>
+          </div>
+          <span id="badge-resend-status" class="px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm font-bold shrink-0">Cek...</span>
+        </div>
+
+        <div class="p-3 rounded-xl bg-surface-container-low flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <span class="material-symbols-outlined text-primary text-[20px]">passkey</span>
+            <div>
+              <p class="font-label-md text-label-md text-primary font-semibold">Google OAuth 2.0</p>
+              <p id="label-admin-count" class="font-label-sm text-label-sm text-on-surface-variant">Memuat info...</p>
+            </div>
+          </div>
+          <span id="badge-google-status" class="px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm font-bold">Cek...</span>
+        </div>
+      </section>
+
+      <!-- TESTING LAB: Self-Test & Send Notification to User -->
+      <section id="sec-testing" class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
+        <!-- Left Column: Test Features to Self + Infrastructure Diagnostics -->
+        <div class="lg:col-span-5 bg-surface-container-lowest rounded-2xl p-space-md lg:p-space-lg shadow-sm flex flex-col gap-space-md">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-xl bg-secondary-container text-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[22px]">science</span>
+            </div>
+            <div>
+              <h2 class="font-headline-sm text-headline-sm text-primary font-bold">Testing Lab (Ke Diri Sendiri)</h2>
+              <p class="font-body-sm text-body-sm text-on-surface-variant">Uji komponen notifikasi, pengingat harian, TiDB, &amp; email tanpa mengganggu user.</p>
+            </div>
+          </div>
+
+          <!-- 1. Self Toast Tester -->
+          <div class="p-space-md rounded-xl bg-surface-container-low flex flex-col gap-2.5">
+            <p class="font-label-md text-label-md text-primary font-semibold">1. Tes Toast Notifikasi (4 Warna Status)</p>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-self-toast="success" class="py-2 px-3 rounded-xl bg-secondary-container hover:opacity-90 text-primary font-label-sm text-label-sm font-bold flex items-center justify-center gap-1.5 transition-all">
+                <span class="material-symbols-outlined text-[16px]">check_circle</span>
+                <span>Hijau (Berhasil)</span>
+              </button>
+              <button type="button" data-self-toast="error" class="py-2 px-3 rounded-xl bg-error-container hover:opacity-90 text-on-error-container font-label-sm text-label-sm font-bold flex items-center justify-center gap-1.5 transition-all">
+                <span class="material-symbols-outlined text-[16px]">error</span>
+                <span>Merah (Gagal)</span>
+              </button>
+              <button type="button" data-self-toast="warning" class="py-2 px-3 rounded-xl bg-[#fef3c7] hover:opacity-90 text-[#92400e] font-label-sm text-label-sm font-bold flex items-center justify-center gap-1.5 transition-all">
+                <span class="material-symbols-outlined text-[16px]">warning</span>
+                <span>Kuning (Peringatan)</span>
+              </button>
+              <button type="button" data-self-toast="info" class="py-2 px-3 rounded-xl bg-[#dbeafe] hover:opacity-90 text-[#1e3a8a] font-label-sm text-label-sm font-bold flex items-center justify-center gap-1.5 transition-all">
+                <span class="material-symbols-outlined text-[16px]">info</span>
+                <span>Biru (Informasi)</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 2. Random Daily Reminder Tester (Self Browser/OS + Toast) -->
+          <div class="p-space-md rounded-xl bg-surface-container-low flex flex-col gap-2.5">
+            <div>
+              <p class="font-label-md text-label-md text-primary font-semibold">2. Tes Pengingat Kas Acak (Ke Perangkat Ini)</p>
+              <p class="font-label-sm text-label-sm text-on-surface-variant mt-0.5">Menguji variasi pesan acak jadwal 12:00 Siang (0 PM) &amp; 21:00 Malam (9 PM).</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button id="btn-self-reminder-midday" type="button" class="py-2.5 px-3 rounded-xl bg-surface-container-lowest hover:bg-surface-container text-primary border border-outline-variant/40 font-label-sm text-label-sm font-semibold flex items-center justify-center gap-1.5 transition-colors">
+                <span class="material-symbols-outlined text-[17px] text-secondary">wb_sunny</span>
+                <span>Tes Jam 12:00 (Acak)</span>
+              </button>
+              <button id="btn-self-reminder-evening" type="button" class="py-2.5 px-3 rounded-xl bg-surface-container-lowest hover:bg-surface-container text-primary border border-outline-variant/40 font-label-sm text-label-sm font-semibold flex items-center justify-center gap-1.5 transition-colors">
+                <span class="material-symbols-outlined text-[17px] text-primary">nights_stay</span>
+                <span>Tes Jam 21:00 (Acak)</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 3. TiDB Diagnostic Ping & Schema Verification -->
+          <div class="p-space-md rounded-xl bg-surface-container-low flex flex-col gap-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <p class="font-label-md text-label-md text-primary font-semibold">3. Diagnostik Sinkronisasi TiDB Cloud</p>
+                <p class="font-label-sm text-label-sm text-on-surface-variant">Uji ping real-time &amp; kelengkapan seluruh tabel skema.</p>
+              </div>
+              <button id="btn-test-tidb" type="button" class="shrink-0 px-3 py-2 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-label-sm text-label-sm font-semibold flex items-center gap-1 transition-colors">
+                <span class="material-symbols-outlined text-[16px]">bolt</span>
+                <span>Cek TiDB</span>
+              </button>
+            </div>
+            <div id="tidb-test-result" class="hidden rounded-lg bg-surface-container-lowest p-3 text-body-sm text-on-surface-variant border border-outline-variant/30"></div>
+          </div>
+
+          <!-- 4. Resend Email Delivery Test -->
+          <form id="test-email-form" class="p-space-md rounded-xl bg-surface-container-low flex flex-col gap-2.5" novalidate>
+            <div>
+              <p class="font-label-md text-label-md text-primary font-semibold">4. Tes Pengiriman Email OTP (Resend)</p>
+              <p class="font-label-sm text-label-sm text-on-surface-variant">Kirim sampel kode OTP ke email kamu sendiri untuk menguji domain pengirim.</p>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2" data-field-group>
+              <input id="test-email-input" data-field-box type="email" placeholder="email-tujuan@domain.com" class="flex-1 bg-surface-container-lowest px-3 py-2 rounded-xl font-body-sm text-body-sm text-on-surface border border-outline-variant/40 focus:outline-none focus:ring-2 focus:ring-secondary-container" />
+              <button id="btn-test-email" type="submit" class="px-3.5 py-2 rounded-xl bg-secondary-container hover:bg-secondary-fixed text-primary font-label-sm text-label-sm font-bold flex items-center justify-center gap-1 shrink-0 transition-colors">
+                <span class="material-symbols-outlined text-[16px]">send</span>
+                <span>Kirim Tes</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Right Column: Send Notification to Specific User or All Users -->
+        <div class="lg:col-span-7 bg-surface-container-lowest rounded-2xl p-space-md lg:p-space-lg shadow-sm flex flex-col gap-space-md">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <div class="w-10 h-10 rounded-xl bg-primary-container text-secondary-container flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[22px]">notifications_active</span>
+              </div>
+              <div>
+                <h2 class="font-headline-sm text-headline-sm text-primary font-bold">Kirim Notifikasi ke Pengguna</h2>
+                <p class="font-body-sm text-body-sm text-on-surface-variant">Tampil sebagai Toast &amp; masuk ke lonceng notifikasi aplikasi pengguna.</p>
+              </div>
+            </div>
+            <button id="btn-fill-sample-notif" type="button" class="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-secondary font-label-sm text-label-sm font-bold flex items-center gap-1 transition-colors">
+              <span class="material-symbols-outlined text-[16px]">casino</span>
+              <span>Isi Teks Acak</span>
+            </button>
+          </div>
+
+          <form id="send-notif-form" class="flex flex-col gap-space-sm" novalidate>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-sm">
+              <div class="flex flex-col" data-field-group>
+                <label class="font-label-md text-label-md text-primary font-semibold mb-1" for="notif-target-type">Target Penerima</label>
+                <select id="notif-target-type" data-field-box class="w-full bg-surface-container-low px-3.5 py-2.5 rounded-xl font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary-container">
+                  <option value="all">Semua Pengguna (Broadcast)</option>
+                  <option value="user">Pilih Pengguna Tertentu</option>
+                </select>
+              </div>
+
+              <div class="flex flex-col" data-field-group>
+                <label class="font-label-md text-label-md text-primary font-semibold mb-1" for="notif-variant">Warna / Kategori Pesan</label>
+                <select id="notif-variant" data-field-box class="w-full bg-surface-container-low px-3.5 py-2.5 rounded-xl font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary-container">
+                  <option value="info">Biru — Informasi / Pengingat</option>
+                  <option value="success">Hijau — Berhasil / Apresiasi</option>
+                  <option value="warning">Kuning — Peringatan</option>
+                  <option value="error">Merah — Penting / Darurat</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="notif-user-wrap" class="hidden flex-col" data-field-group>
+              <label class="font-label-md text-label-md text-primary font-semibold mb-1" for="notif-target-user">Pilih Akun Pengguna</label>
+              <select id="notif-target-user" data-field-box class="w-full bg-surface-container-low px-3.5 py-2.5 rounded-xl font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary-container">
+                <option value="">-- Pilih pengguna --</option>
+              </select>
+            </div>
+
+            <div class="flex flex-col" data-field-group>
+              <label class="font-label-md text-label-md text-primary font-semibold mb-1" for="notif-title">Judul Notifikasi</label>
+              <input id="notif-title" data-field-box type="text" maxlength="140" placeholder="Contoh: Pengingat Catatan Kas Hari Ini" class="w-full bg-surface-container-low px-3.5 py-2.5 rounded-xl font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-secondary-container" />
+            </div>
+
+            <div class="flex flex-col" data-field-group>
+              <label class="font-label-md text-label-md text-primary font-semibold mb-1" for="notif-message">Isi Pesan Notifikasi</label>
+              <textarea id="notif-message" data-field-box rows="3" maxlength="450" placeholder="Tulis isi pesan notifikasi yang ingin dikirim ke pengguna..." class="w-full bg-surface-container-low px-3.5 py-2.5 rounded-xl font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-secondary-container resize-none"></textarea>
+            </div>
+
+            <button id="btn-send-notif" type="submit" class="mt-1 w-full min-h-[48px] rounded-xl bg-primary-container hover:bg-primary text-on-primary font-headline-sm text-headline-sm flex items-center justify-center gap-2 shadow-[0_8px_16px_rgba(22,61,50,0.16)] transition-all active:scale-[0.99]">
+              <span class="material-symbols-outlined text-[20px]">send</span>
+              <span>Kirim Notifikasi ke Pengguna</span>
+            </button>
+          </form>
+
+          <!-- Recent Sent Notifications History -->
+          <div class="pt-space-sm border-t border-surface-container">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-label-md text-label-md text-primary font-bold">Riwayat Notifikasi Terkirim</h3>
+              <span id="sent-notifs-count" class="font-label-sm text-label-sm text-on-surface-variant">0 pesan</span>
+            </div>
+            <div id="sent-notifs-list" class="flex flex-col gap-2">
+              <p class="font-body-sm text-body-sm text-on-surface-variant py-3 text-center">Belum ada notifikasi yang dikirim.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PRIVACY-SAFE USER DIRECTORY -->
+      <section id="sec-users" class="bg-surface-container-lowest rounded-2xl p-space-md lg:p-space-lg shadow-sm flex flex-col gap-space-md">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="font-headline-sm text-headline-sm text-primary font-bold">Direktori Akun Pengguna</h2>
+              <span class="px-2.5 py-0.5 rounded-full bg-secondary-container text-primary font-label-sm text-label-sm font-semibold">Nominal Dirahasiakan</span>
+            </div>
+            <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+              Menampilkan status akun &amp; jumlah baris catatan aktivitas saja. Pemasukan, pengeluaran, dan saldo tidak ditampilkan.
+            </p>
+          </div>
+          <div class="relative w-full sm:w-72">
+            <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[19px]">search</span>
+            <input id="admin-user-search" type="text" placeholder="Cari nama atau email user..." class="w-full bg-surface-container-low pl-9 pr-3.5 py-2 rounded-xl font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary-container" />
+          </div>
+        </div>
+
+        <!-- Desktop Table -->
+        <div class="hidden md:block overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-surface-container text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider">
+                <th class="py-3 px-3">Pengguna</th>
+                <th class="py-3 px-3">Metode Login</th>
+                <th class="py-3 px-3">Status Email</th>
+                <th class="py-3 px-3">Jumlah Baris Data</th>
+                <th class="py-3 px-3">Data Keuangan</th>
+                <th class="py-3 px-3 text-right">Aksi Cepat</th>
+              </tr>
+            </thead>
+            <tbody id="admin-users-tbody" class="divide-y divide-surface-container font-body-sm text-body-sm">
+              <tr>
+                <td colspan="6" class="py-6 text-center text-on-surface-variant">Memuat direktori pengguna...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Mobile Cards -->
+        <div id="admin-users-mobile" class="md:hidden flex flex-col gap-2.5"></div>
+      </section>
+
+      <!-- ADMIN ACCOUNTS MANAGEMENT (`admins` table) -->
+      <section id="sec-admins" class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
+        <!-- Existing Admins List -->
+        <div class="lg:col-span-7 bg-surface-container-lowest rounded-2xl p-space-md lg:p-space-lg shadow-sm flex flex-col gap-space-md">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-xl bg-secondary-container text-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[22px]">shield_person</span>
+            </div>
+            <div>
+              <h2 class="font-headline-sm text-headline-sm text-primary font-bold">Daftar Akun Admin (`admins`)</h2>
+              <p class="font-body-sm text-body-sm text-on-surface-variant">Tabel terpisah dari pengguna biasa. Hanya Admin yang dapat menambah Admin baru.</p>
+            </div>
+          </div>
+
+          <div id="admin-accounts-list" class="flex flex-col gap-2.5">
+            <p class="font-body-sm text-body-sm text-on-surface-variant py-4 text-center">Memuat daftar akun Admin...</p>
+          </div>
+        </div>
+
+        <!-- Create New Admin Form -->
+        <div class="lg:col-span-5 bg-surface-container-lowest rounded-2xl p-space-md lg:p-space-lg shadow-sm flex flex-col gap-space-md">
+          <div>
+            <h2 class="font-headline-sm text-headline-sm text-primary font-bold">Tambah Akun Admin Baru</h2>
+            <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+              Halaman registrasi publik hanya membuat akun pengguna biasa. Gunakan formulir ini untuk mendaftarkan rekan Admin baru.
+            </p>
+          </div>
+
+          <form id="create-admin-form" class="flex flex-col gap-space-sm" novalidate>
+            <div class="flex flex-col" data-field-group>
+              <label class="font-label-md text-label-md text-primary font-semibold mb-1" for="new-admin-username">Username Admin</label>
+              <input id="new-admin-username" data-field-box type="text" placeholder="contoh: admin_ops" class="w-full bg-surface-container-low px-3.5 py-2.5 rounded-xl font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary-container" />
+            </div>
+
+            <div class="flex flex-col" data-field-group>
+              <label class="font-label-md text-label-md text-primary font-semibold mb-1" for="new-admin-name">Nama Lengkap</label>
+              <input id="new-admin-name" data-field-box type="text" placeholder="Nama lengkap rekan Admin" class="w-full bg-surface-container-low px-3.5 py-2.5 rounded-xl font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary-container" />
+            </div>
+
+            <div class="flex flex-col" data-field-group>
+              <label class="font-label-md text-label-md text-primary font-semibold mb-1" for="new-admin-email">Alamat Email Admin</label>
+              <input id="new-admin-email" data-field-box type="email" placeholder="rekan@mukutist.my.id" class="w-full bg-surface-container-low px-3.5 py-2.5 rounded-xl font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary-container" />
+            </div>
+
+            <div class="flex flex-col" data-field-group>
+              <label class="font-label-md text-label-md text-primary font-semibold mb-1" for="new-admin-role">Label Peran</label>
+              <input id="new-admin-role" data-field-box type="text" value="Administrator" placeholder="Administrator / QA Tester" class="w-full bg-surface-container-low px-3.5 py-2.5 rounded-xl font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary-container" />
+            </div>
+
+            <div class="flex flex-col" data-field-group>
+              <label class="font-label-md text-label-md text-primary font-semibold mb-1" for="new-admin-password">Kata Sandi Admin (Min. 8 Karakter)</label>
+              <input id="new-admin-password" data-field-box type="password" autocomplete="new-password" placeholder="Buat kata sandi kuat..." class="w-full bg-surface-container-low px-3.5 py-2.5 rounded-xl font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary-container" />
+            </div>
+
+            <button id="btn-create-admin" type="submit" class="mt-1 w-full min-h-[48px] rounded-xl bg-primary-container hover:bg-primary text-on-primary font-headline-sm text-headline-sm flex items-center justify-center gap-2 shadow-md transition-all active:scale-[0.99]">
+              <span class="material-symbols-outlined text-[20px]">person_add</span>
+              <span>Buat Akun Admin</span>
+            </button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/core/admin-ui.js"></script>
+  <script src="assets/js/core/reminders.js"></script>
+  <script src="assets/js/pages/admin.js"></script>
+</body>
+</html>

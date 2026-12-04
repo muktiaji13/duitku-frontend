@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>DuitKu — Riwayat Transaksi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/tailwind-config.js"></script>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+</head>
+<body class="bg-surface font-body-md text-on-surface antialiased">
+  <aside id="app-sidebar"></aside>
+
+  <div class="lg:pl-64 min-h-screen flex flex-col">
+    <header id="app-header"></header>
+
+    <main class="flex-1 pt-16 pb-28 lg:pb-space-xl bg-surface">
+      <div class="w-full max-w-7xl mx-auto px-margin lg:px-gutter-desktop py-space-md lg:py-space-lg flex flex-col gap-space-md lg:gap-space-lg">
+        <!-- Header Banner -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-space-md">
+          <div>
+            <div class="flex items-center gap-space-xs mb-1">
+              <span class="font-label-sm text-label-sm uppercase tracking-wider text-secondary font-bold">Buku Kas Digital</span>
+              <span class="w-1 h-1 rounded-full bg-outline-variant"></span>
+              <span class="font-label-sm text-label-sm text-on-surface-variant">Data Akun Aktif</span>
+            </div>
+            <h1 class="font-headline-lg-mobile lg:font-headline-lg text-primary tracking-tight">Riwayat Transaksi &amp; Buku Kas</h1>
+            <p class="font-body-sm lg:font-body-md text-on-surface-variant mt-0.5">Pantau, filter, ubah, dan ekspor semua mutasi keuangan harianmu.</p>
+          </div>
+          <div class="flex items-center gap-space-sm shrink-0">
+            <button id="btn-export-csv" class="flex items-center gap-space-xs px-3.5 py-2.5 rounded-lg bg-surface-container-lowest text-primary shadow-sm hover:bg-surface-container transition-all" type="button">
+              <span class="material-symbols-outlined text-[18px]">file_download</span>
+              <span class="font-label-md text-label-md">Export CSV</span>
+            </button>
+            <a href="tambah-transaksi.html" class="flex items-center gap-space-xs px-4 py-2.5 rounded-lg bg-primary-container text-on-primary shadow-md hover:bg-primary transition-all">
+              <span class="material-symbols-outlined text-[18px]">add_circle</span>
+              <span class="font-label-md text-label-md">+ Catat Baru</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Summary Metric Strip -->
+        <div class="grid grid-cols-2 xl:grid-cols-4 gap-space-sm lg:gap-space-md">
+          <div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex items-center justify-between">
+            <div>
+              <span class="font-label-sm text-label-sm text-on-surface-variant block">Total Mutasi</span>
+              <div class="flex items-baseline gap-1.5 mt-1">
+                <span id="stat-count" class="font-headline-md lg:font-headline-lg text-primary font-bold tabular-nums">0</span>
+                <span class="font-body-sm text-body-sm text-on-surface-variant">Transaksi</span>
+              </div>
+              <span class="font-label-sm text-label-sm text-secondary font-semibold hidden sm:inline-block mt-1">Tersinkronisasi</span>
+            </div>
+            <div class="w-10 h-10 lg:w-12 lg:h-12 rounded-xl bg-surface-container flex items-center justify-center text-primary shrink-0">
+              <span class="material-symbols-outlined text-[22px]">receipt_long</span>
+            </div>
+          </div>
+
+          <div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex items-center justify-between">
+            <div class="min-w-0">
+              <span class="font-label-sm text-label-sm text-on-surface-variant block">Total Pengeluaran</span>
+              <span id="stat-expense" class="font-headline-sm lg:font-headline-lg text-error font-bold tabular-nums block mt-1 truncate">-Rp 0</span>
+              <span id="stat-expense-count" class="font-label-sm text-label-sm text-on-surface-variant hidden sm:inline-block mt-1">0 Pos</span>
+            </div>
+            <div class="w-10 h-10 lg:w-12 lg:h-12 rounded-xl bg-error-container/40 flex items-center justify-center text-error shrink-0">
+              <span class="material-symbols-outlined text-[22px]">arrow_outward</span>
+            </div>
+          </div>
+
+          <div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex items-center justify-between">
+            <div class="min-w-0">
+              <span class="font-label-sm text-label-sm text-on-surface-variant block">Total Pemasukan</span>
+              <span id="stat-income" class="font-headline-sm lg:font-headline-lg text-secondary font-bold tabular-nums block mt-1 truncate">+Rp 0</span>
+              <span id="stat-income-count" class="font-label-sm text-label-sm text-secondary hidden sm:inline-block mt-1">0 Pos</span>
+            </div>
+            <div class="w-10 h-10 lg:w-12 lg:h-12 rounded-xl bg-secondary-container flex items-center justify-center text-primary shrink-0">
+              <span class="material-symbols-outlined text-[22px]">call_received</span>
+            </div>
+          </div>
+
+          <div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex items-center justify-between">
+            <div class="w-full pr-2">
+              <div class="flex items-center justify-between">
+                <span class="font-label-sm text-label-sm text-on-surface-variant">Rasio Anggaran</span>
+                <span id="stat-budget-pct" class="font-label-md text-label-md text-primary font-bold tabular-nums">0%</span>
+              </div>
+              <div class="w-full bg-surface-container-high h-2 rounded-full mt-2 overflow-hidden">
+                <div id="stat-budget-bar" class="bg-secondary h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+              </div>
+              <span id="stat-budget-rem" class="font-label-sm text-label-sm text-on-surface-variant block mt-1.5">Belum ada batas anggaran</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Search & Filter Panel -->
+        <div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex flex-col gap-space-sm lg:gap-space-md">
+          <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-space-sm lg:gap-space-md">
+            <div class="relative flex-1">
+              <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[20px]">search</span>
+              <input id="tx-search-input" class="w-full bg-surface-container-low text-on-surface font-body-md text-body-md placeholder:text-on-surface-variant pl-10 pr-10 py-2.5 rounded-lg outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-secondary-container transition-all" placeholder="Cari berdasarkan keterangan, dompet, atau kategori..." type="text" />
+              <button id="clear-search-btn" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-primary" type="button" aria-label="Bersihkan pencarian">
+                <span class="material-symbols-outlined text-[18px]">cancel</span>
+              </button>
+            </div>
+            <div class="flex flex-wrap items-center gap-space-sm">
+              <select id="category-select" class="bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-label-md px-3.5 py-2.5 rounded-lg outline-none cursor-pointer">
+                <option value="all">Semua Kategori</option>
+              </select>
+              <select id="wallet-select" class="bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-label-md px-3.5 py-2.5 rounded-lg outline-none cursor-pointer">
+                <option value="all">Semua Dompet</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Segmented Type Filter + Quick Chips -->
+          <div class="flex flex-wrap items-center justify-between gap-space-sm pt-1">
+            <div class="inline-flex p-1 bg-surface-container-low rounded-xl gap-1">
+              <button data-type-filter="all" class="type-filter-btn px-3.5 py-1.5 rounded-lg font-label-md text-label-md bg-surface-container-lowest text-primary font-bold shadow-sm transition-all" type="button">Semua</button>
+              <button data-type-filter="expense" class="type-filter-btn px-3.5 py-1.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:text-primary transition-all" type="button">Pengeluaran</button>
+              <button data-type-filter="income" class="type-filter-btn px-3.5 py-1.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:text-primary transition-all" type="button">Pemasukan</button>
+            </div>
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              <button data-quick-cat="Makanan & Minuman" class="px-3 py-1 rounded-full bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm hover:bg-secondary-container hover:text-primary transition-all whitespace-nowrap" type="button">Makanan</button>
+              <button data-quick-cat="Transportasi" class="px-3 py-1 rounded-full bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm hover:bg-secondary-container hover:text-primary transition-all whitespace-nowrap" type="button">Transportasi</button>
+              <button data-reset-filters class="px-3 py-1 rounded-full bg-surface-container-low text-secondary font-label-sm text-label-sm hover:bg-secondary-container hover:text-primary transition-all whitespace-nowrap font-semibold" type="button">Reset Filter</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mobile Grouped Card Feed -->
+        <div id="mobile-tx-feed" class="flex flex-col gap-space-md md:hidden"></div>
+
+        <!-- Desktop Data Table -->
+        <div id="desktop-tx-card" class="hidden md:flex bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden flex-col">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider">
+                  <th class="py-3.5 px-4">Tanggal &amp; Waktu</th>
+                  <th class="py-3.5 px-4">Keterangan &amp; Akun</th>
+                  <th class="py-3.5 px-4">Kategori</th>
+                  <th class="py-3.5 px-4">Akun / Dompet</th>
+                  <th class="py-3.5 px-4 text-right">Nominal (IDR)</th>
+                  <th class="py-3.5 px-4 text-center w-24">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="desktop-tx-rows" class="divide-y divide-surface-container text-on-surface"></tbody>
+            </table>
+          </div>
+          <div class="p-space-md bg-surface-container-lowest border-t border-surface-container flex items-center justify-between">
+            <span id="table-showing-label" class="font-body-sm text-body-sm text-on-surface-variant">Menampilkan 0 transaksi</span>
+            <span class="font-label-sm text-label-sm text-secondary font-semibold">Tersimpan Otomatis</span>
+          </div>
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="hidden flex-col items-center justify-center py-12 px-space-md text-center bg-surface-container-lowest rounded-xl shadow-sm">
+          <div class="w-16 h-16 rounded-full bg-surface-container flex items-center justify-center mb-3">
+            <span class="material-symbols-outlined text-outline text-[32px]">receipt_long</span>
+          </div>
+          <h3 id="empty-state-title" class="font-headline-sm text-headline-sm text-on-surface">Belum ada riwayat transaksi</h3>
+          <p id="empty-state-desc" class="font-body-sm text-body-sm text-on-surface-variant max-w-xs mt-1">Mulai catat pemasukan dan pengeluaranmu untuk melihat mutasi buku kas di sini.</p>
+          <button id="empty-reset-btn" data-reset-filters class="hidden mt-4 px-4 py-2 bg-primary-container text-on-primary font-label-md text-label-md rounded-lg shadow-sm hover:bg-tertiary transition-transform active:scale-95" type="button">Kembalikan Filter</button>
+          <a id="empty-add-link" href="tambah-transaksi.html" class="mt-4 px-4 py-2.5 bg-primary-container text-on-primary font-label-md text-label-md rounded-lg shadow-sm hover:bg-primary transition-transform active:scale-95 inline-flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[18px]">add_circle</span>
+            <span>Catat Transaksi Pertama</span>
+          </a>
+        </div>
+
+        <!-- Financial Tip -->
+        <div class="bg-surface-container rounded-xl p-space-md flex flex-col md:flex-row items-start md:items-center justify-between gap-space-md">
+          <div class="flex items-center gap-space-md">
+            <div class="w-12 h-12 rounded-xl bg-primary-container text-secondary-container flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[24px]">tips_and_updates</span>
+            </div>
+            <div>
+              <h4 class="font-headline-sm text-headline-sm text-primary">Tips Keuangan: Aturan Alokasi 50-30-20</h4>
+              <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Pisahkan minimal 20% pemasukan untuk dana darurat atau investasi di awal bulan sebelum belanja rutin.</p>
+            </div>
+          </div>
+          <a href="statistik.html" class="flex items-center gap-1 text-primary font-label-md text-label-md hover:underline shrink-0">
+            <span>Lihat Analisis Detail</span>
+            <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+          </a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Edit Modal -->
+  <div id="edit-modal" data-modal class="fixed inset-0 z-[60] bg-primary/40 backdrop-blur-sm hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-surface-container-lowest rounded-t-2xl sm:rounded-2xl max-w-sm w-full p-space-lg shadow-2xl flex flex-col gap-3 animate-modal-in">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-outlined text-secondary">edit_note</span>
+          <h4 class="font-headline-sm text-headline-sm text-primary font-bold">Ubah Transaksi</h4>
+        </div>
+        <button data-edit-close class="text-outline hover:text-primary" type="button">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+      <form id="edit-tx-form" class="flex flex-col gap-2.5" novalidate>
+        <div data-field-group>
+          <label class="font-label-sm text-label-sm text-on-surface-variant" for="edit-title">Keterangan</label>
+          <input id="edit-title" data-field-box class="w-full mt-1 px-3 py-2 rounded-lg bg-surface-container-low text-on-surface text-body-md focus:ring-2 focus:ring-secondary outline-none" type="text" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div data-field-group>
+            <label class="font-label-sm text-label-sm text-on-surface-variant" for="edit-type">Tipe</label>
+            <select id="edit-type" data-field-box class="w-full mt-1 px-3 py-2 rounded-lg bg-surface-container-low text-on-surface text-body-md focus:ring-2 focus:ring-secondary outline-none">
+              <option value="expense">Pengeluaran</option>
+              <option value="income">Pemasukan</option>
+            </select>
+          </div>
+          <div data-field-group>
+            <label class="font-label-sm text-label-sm text-on-surface-variant" for="edit-amount">Nominal (Rp)</label>
+            <input id="edit-amount" data-field-box class="w-full mt-1 px-3 py-2 rounded-lg bg-surface-container-low text-on-surface text-body-md focus:ring-2 focus:ring-secondary outline-none" type="number" min="1" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div data-field-group>
+            <label class="font-label-sm text-label-sm text-on-surface-variant" for="edit-cat">Kategori</label>
+            <select id="edit-cat" data-field-box class="w-full mt-1 px-3 py-2 rounded-lg bg-surface-container-low text-on-surface text-body-md focus:ring-2 focus:ring-secondary outline-none"></select>
+          </div>
+          <div data-field-group>
+            <label class="font-label-sm text-label-sm text-on-surface-variant" for="edit-date">Tanggal</label>
+            <input id="edit-date" data-field-box class="w-full mt-1 px-3 py-2 rounded-lg bg-surface-container-low text-on-surface text-body-md focus:ring-2 focus:ring-secondary outline-none" type="date" />
+          </div>
+        </div>
+        <div class="flex items-center gap-space-sm pt-2">
+          <button data-edit-close class="flex-1 py-2.5 rounded-lg bg-surface-container text-on-surface-variant font-label-md text-label-md" type="button">Batal</button>
+          <button id="edit-save-btn" class="flex-1 py-2.5 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md font-semibold flex items-center justify-center gap-1.5" type="submit">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div id="delete-modal" data-modal class="fixed inset-0 z-[60] bg-primary/40 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-surface-container-lowest rounded-2xl max-w-xs w-full p-space-lg shadow-2xl flex flex-col items-center text-center animate-modal-in">
+      <div class="w-12 h-12 rounded-full bg-error-container text-on-error-container flex items-center justify-center mb-3">
+        <span class="material-symbols-outlined text-[24px]">delete</span>
+      </div>
+      <h4 class="font-headline-sm text-headline-sm text-primary font-bold">Hapus Transaksi?</h4>
+      <p class="font-body-sm text-body-sm text-on-surface-variant mt-1">Catatan ini akan dihapus permanen dari database dan saldo akan diperbarui.</p>
+      <div class="flex items-center gap-space-sm w-full mt-space-md">
+        <button data-delete-close class="flex-1 py-2.5 rounded-lg bg-surface-container text-on-surface-variant font-label-md text-label-md" type="button">Batal</button>
+        <button id="delete-confirm-btn" class="flex-1 py-2.5 rounded-lg bg-error text-on-error font-label-md text-label-md font-semibold flex items-center justify-center gap-1.5" type="button">Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <nav id="app-mobile-nav"></nav>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/core/duitku.js"></script>
+  <script src="assets/js/core/reminders.js"></script>
+  <script src="assets/js/pages/transaksi.js"></script>
+</body>
+</html>

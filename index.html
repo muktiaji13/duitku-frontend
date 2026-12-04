@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>DuitKu — Beranda Keuangan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/tailwind-config.js"></script>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-surface font-body-md text-on-surface antialiased">
+  <aside id="app-sidebar"></aside>
+
+  <div class="lg:pl-64 min-h-screen flex flex-col">
+    <header id="app-header"></header>
+
+    <main class="flex-1 pt-16 pb-28 lg:pb-space-xl bg-surface">
+      <div class="w-full max-w-7xl mx-auto px-margin lg:px-gutter-desktop py-space-md lg:py-space-lg flex flex-col gap-space-md lg:gap-space-lg">
+        <!-- Greeting & Context Status -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-space-sm lg:gap-space-md">
+          <div>
+            <div class="flex flex-wrap items-center gap-space-sm mb-1">
+              <h1 class="font-headline-lg-mobile lg:font-headline-lg text-headline-lg-mobile lg:text-headline-lg text-primary tracking-tight" id="greeting-heading">
+                Selamat datang!
+              </h1>
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm font-semibold shadow-sm">
+                <span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span>
+                <span id="dashboard-health-badge">Aman &amp; Terkendali</span>
+              </span>
+            </div>
+            <p class="font-body-sm lg:font-body-md text-body-sm lg:text-body-md text-on-surface-variant" id="greeting-subtitle">
+              Ringkasan arus kas dan kesehatan finansialmu periode berjalan.
+            </p>
+          </div>
+          <div class="flex items-center gap-space-sm self-start md:self-auto">
+            <div class="hidden sm:flex items-center bg-surface-container-lowest rounded-lg p-1 shadow-sm">
+              <button id="period-btn-month" class="px-3 py-1 font-label-sm text-label-sm rounded-md bg-primary-container text-on-primary font-semibold transition-all" type="button">Bulanan</button>
+              <button id="period-btn-week" class="px-3 py-1 font-label-sm text-label-sm rounded-md text-on-surface-variant hover:text-on-surface transition-all" type="button">Mingguan</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3 Bento Summary Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-space-md lg:gap-space-lg">
+          <!-- Card 1: Total Saldo Aktif -->
+          <div class="relative overflow-hidden rounded-xl bg-primary-container text-on-primary p-space-md lg:p-space-lg shadow-lg flex flex-col justify-between">
+            <div class="absolute -right-10 -bottom-10 w-44 h-44 rounded-full bg-secondary-container/10 blur-2xl pointer-events-none"></div>
+            <div class="relative z-10 flex items-start justify-between">
+              <div>
+                <span class="font-label-sm lg:font-label-md uppercase tracking-wider text-on-primary-container block mb-1">Total Saldo Aktif</span>
+                <div class="flex items-baseline gap-1.5">
+                  <span class="font-numeric-md text-numeric-md text-secondary-container font-medium">Rp</span>
+                  <span class="font-numeric-display-mobile lg:font-numeric-display tracking-tight text-on-primary tabular-nums" id="display-total-balance">0</span>
+                </div>
+              </div>
+              <div class="w-11 h-11 rounded-xl bg-secondary-container/20 flex items-center justify-center text-secondary-container shrink-0">
+                <span class="material-symbols-outlined text-[24px]">account_balance</span>
+              </div>
+            </div>
+            <div class="relative z-10 mt-5 pt-3 border-t border-on-primary-container/20 flex items-center justify-between">
+              <div class="flex items-center gap-1.5 text-secondary-container font-label-sm text-label-sm font-semibold">
+                <span class="material-symbols-outlined text-[16px]">receipt_long</span>
+                <span id="display-balance-trend">0 transaksi tercatat</span>
+              </div>
+              <span class="font-body-sm text-body-sm text-on-primary-container" id="display-wallets-count">Belum ada dompet</span>
+            </div>
+          </div>
+
+          <!-- Card 2: Total Pemasukan -->
+          <div class="rounded-xl bg-surface-container-lowest p-space-md lg:p-space-lg shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow">
+            <div class="flex items-start justify-between">
+              <div>
+                <span class="font-label-sm lg:font-label-md uppercase tracking-wider text-on-surface-variant block mb-1">Total Pemasukan</span>
+                <div class="flex items-baseline gap-1">
+                  <span class="font-numeric-md text-numeric-md text-secondary font-medium">+Rp</span>
+                  <span class="font-numeric-display-mobile lg:font-numeric-display text-primary tabular-nums" id="display-total-income">0</span>
+                </div>
+              </div>
+              <div class="w-11 h-11 rounded-xl bg-secondary-container/50 flex items-center justify-center text-secondary shrink-0">
+                <span class="material-symbols-outlined text-[24px]">arrow_downward_alt</span>
+              </div>
+            </div>
+            <div class="mt-5 pt-3 flex flex-col gap-1.5">
+              <div class="flex justify-between items-center font-label-sm text-label-sm">
+                <span class="text-on-surface-variant" id="income-target-label">Target pemasukan belum diatur</span>
+                <span class="font-bold text-secondary" id="income-progress-pct">-</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-surface-container overflow-hidden">
+                <div id="income-progress-bar" class="h-full bg-secondary rounded-full transition-all duration-500" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 3: Total Pengeluaran -->
+          <div class="rounded-xl bg-surface-container-lowest p-space-md lg:p-space-lg shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow">
+            <div class="flex items-start justify-between">
+              <div>
+                <span class="font-label-sm lg:font-label-md uppercase tracking-wider text-on-surface-variant block mb-1">Total Pengeluaran</span>
+                <div class="flex items-baseline gap-1">
+                  <span class="font-numeric-md text-numeric-md text-error font-medium">-Rp</span>
+                  <span class="font-numeric-display-mobile lg:font-numeric-display text-primary tabular-nums" id="display-total-expense">0</span>
+                </div>
+              </div>
+              <div class="w-11 h-11 rounded-xl bg-error-container/60 flex items-center justify-center text-error shrink-0">
+                <span class="material-symbols-outlined text-[24px]">arrow_upward_alt</span>
+              </div>
+            </div>
+            <div class="mt-5 pt-3 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 font-label-sm text-label-sm text-secondary font-semibold">
+                <span class="material-symbols-outlined text-[16px]">check_circle</span>
+                <span id="expense-quota-label">Batas anggaran belum diatur</span>
+              </div>
+              <span class="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-label-sm tabular-nums" id="expense-quota-remaining">Rp 0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Actions (Mobile 4-icon grid + Desktop horizontal bar) -->
+        <div class="grid grid-cols-4 gap-space-xs md:hidden">
+          <button data-quick-open="income" class="flex flex-col items-center justify-center p-2.5 rounded-xl bg-surface-container-lowest shadow-sm active:scale-95 transition-transform min-h-[72px]" type="button">
+            <div class="w-10 h-10 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center mb-1">
+              <span class="material-symbols-outlined text-[20px] icon-filled">add_circle</span>
+            </div>
+            <span class="font-label-sm text-label-sm text-on-surface font-medium truncate w-full text-center">+ Masuk</span>
+          </button>
+          <button data-quick-open="expense" class="flex flex-col items-center justify-center p-2.5 rounded-xl bg-surface-container-lowest shadow-sm active:scale-95 transition-transform min-h-[72px]" type="button">
+            <div class="w-10 h-10 rounded-full bg-error-container text-on-error-container flex items-center justify-center mb-1">
+              <span class="material-symbols-outlined text-[20px] icon-filled">remove_circle</span>
+            </div>
+            <span class="font-label-sm text-label-sm text-on-surface font-medium truncate w-full text-center">- Keluar</span>
+          </button>
+          <a href="anggaran.html" class="flex flex-col items-center justify-center p-2.5 rounded-xl bg-surface-container-lowest shadow-sm active:scale-95 transition-transform min-h-[72px]">
+            <div class="w-10 h-10 rounded-full bg-tertiary-fixed text-on-tertiary-fixed flex items-center justify-center mb-1">
+              <span class="material-symbols-outlined text-[20px]">pie_chart</span>
+            </div>
+            <span class="font-label-sm text-label-sm text-on-surface font-medium truncate w-full text-center">Anggaran</span>
+          </a>
+          <a href="transaksi.html" class="flex flex-col items-center justify-center p-2.5 rounded-xl bg-surface-container-lowest shadow-sm active:scale-95 transition-transform min-h-[72px]">
+            <div class="w-10 h-10 rounded-full bg-surface-container-high text-on-surface flex items-center justify-center mb-1">
+              <span class="material-symbols-outlined text-[20px]">receipt_long</span>
+            </div>
+            <span class="font-label-sm text-label-sm text-on-surface font-medium truncate w-full text-center">Riwayat</span>
+          </a>
+        </div>
+
+        <div class="hidden md:flex bg-surface-container-low rounded-xl p-space-md flex-wrap items-center justify-between gap-space-md shadow-sm">
+          <div class="flex items-center gap-space-xs text-primary">
+            <span class="material-symbols-outlined text-[20px] text-secondary">bolt</span>
+            <span class="font-label-md text-label-md font-bold uppercase tracking-wider">Aksi Cepat:</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-space-sm">
+            <button data-quick-open="income" class="flex items-center gap-2 bg-primary-container text-on-primary px-4 py-2.5 rounded-lg font-label-md text-label-md hover:bg-primary shadow-sm transition-all duration-150 active:scale-95" type="button">
+              <span class="material-symbols-outlined text-[18px] text-secondary-container">add_circle</span>
+              <span>+ Pemasukan</span>
+            </button>
+            <button data-quick-open="expense" class="flex items-center gap-2 bg-surface-container-lowest text-primary px-4 py-2.5 rounded-lg font-label-md text-label-md hover:bg-surface-container shadow-sm transition-all duration-150 active:scale-95" type="button">
+              <span class="material-symbols-outlined text-[18px] text-error">remove_circle</span>
+              <span>- Pengeluaran</span>
+            </button>
+            <a href="anggaran.html" class="flex items-center gap-2 bg-secondary-container text-on-secondary-container px-4 py-2.5 rounded-lg font-label-md text-label-md hover:bg-secondary-fixed shadow-sm transition-all duration-150 active:scale-95">
+              <span class="material-symbols-outlined text-[18px]">track_changes</span>
+              <span>Atur Anggaran</span>
+            </a>
+            <button id="btn-export-dashboard-csv" class="flex items-center gap-2 bg-surface-container-lowest text-on-surface-variant px-4 py-2.5 rounded-lg font-label-md text-label-md hover:text-on-surface hover:bg-surface-container shadow-sm transition-all duration-150 active:scale-95" type="button">
+              <span class="material-symbols-outlined text-[18px]">download_for_offline</span>
+              <span>Unduh Laporan CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 12-Col Analytics + Activity Section -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
+          <!-- Left Main (8 cols) -->
+          <div class="lg:col-span-8 flex flex-col gap-space-lg min-w-0">
+            <!-- Cashflow Bar Chart -->
+            <div class="bg-surface-container-lowest rounded-xl p-space-md lg:p-space-lg shadow-sm">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-space-md gap-2">
+                <div>
+                  <h2 class="font-headline-sm lg:font-headline-md text-primary">Arus Kas Mingguan &amp; Bulanan</h2>
+                  <p class="font-body-sm text-body-sm text-on-surface-variant" id="chart-subtitle">Perbandingan Pemasukan vs Pengeluaran</p>
+                </div>
+                <div class="flex items-center justify-between sm:justify-end gap-4">
+                  <div class="flex items-center gap-3">
+                    <div class="flex items-center gap-1.5 font-label-sm text-label-sm">
+                      <span class="w-3 h-3 rounded-sm bg-primary-container inline-block"></span>
+                      <span class="text-on-surface-variant">Pemasukan</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 font-label-sm text-label-sm">
+                      <span class="w-3 h-3 rounded-sm bg-secondary-fixed inline-block"></span>
+                      <span class="text-on-surface-variant">Pengeluaran</span>
+                    </div>
+                  </div>
+                  <div class="flex sm:hidden bg-surface-container-low p-0.5 rounded-lg">
+                    <button id="mobile-chart-week" class="px-2.5 py-1 rounded-md font-label-sm text-label-sm font-semibold text-on-surface-variant" type="button">Mgg</button>
+                    <button id="mobile-chart-month" class="px-2.5 py-1 rounded-md font-label-sm text-label-sm font-semibold bg-primary-container text-on-primary shadow-sm" type="button">Bln</button>
+                  </div>
+                </div>
+              </div>
+              <div class="relative w-full h-56 sm:h-64">
+                <canvas id="cashflowChart"></canvas>
+              </div>
+            </div>
+
+            <!-- Recent Transactions -->
+            <div class="bg-surface-container-lowest rounded-xl p-space-md lg:p-space-lg shadow-sm">
+              <div class="flex items-center justify-between mb-space-md">
+                <div>
+                  <h3 class="font-headline-sm lg:font-headline-md text-primary">Transaksi Terbaru</h3>
+                  <p class="font-body-sm text-body-sm text-on-surface-variant">Catatan aktivitas keuangan terakhir dari akunmu</p>
+                </div>
+                <a href="transaksi.html" class="text-secondary font-label-md text-label-md flex items-center gap-1 hover:underline shrink-0">
+                  <span>Lihat Semua</span>
+                  <span class="material-symbols-outlined text-[16px]">chevron_right</span>
+                </a>
+              </div>
+
+              <div id="recent-tx-mobile" class="flex flex-col gap-2 md:hidden"></div>
+
+              <div class="hidden md:block overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider">
+                      <th class="py-3 px-4 rounded-l-lg">Keterangan Transaksi</th>
+                      <th class="py-3 px-4">Kategori</th>
+                      <th class="py-3 px-4">Tanggal &amp; Waktu</th>
+                      <th class="py-3 px-4">Status</th>
+                      <th class="py-3 px-4 text-right rounded-r-lg">Nominal</th>
+                    </tr>
+                  </thead>
+                  <tbody id="recent-tx-desktop" class="divide-y divide-surface-container"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Sidebar Column (4 cols) -->
+          <div class="lg:col-span-4 flex flex-col gap-space-lg min-w-0">
+            <!-- Distribusi Pengeluaran Donut -->
+            <div class="bg-surface-container-lowest rounded-xl p-space-md lg:p-space-lg shadow-sm">
+              <div class="flex items-center justify-between mb-space-md">
+                <h3 class="font-headline-sm lg:font-headline-md text-primary">Distribusi Pengeluaran</h3>
+                <span id="donut-period-badge" class="font-label-sm text-label-sm text-on-surface-variant bg-surface-container px-2 py-0.5 rounded">Periode Ini</span>
+              </div>
+              <div class="relative w-44 h-44 mx-auto my-2 flex items-center justify-center">
+                <canvas id="expenseDonutChart"></canvas>
+                <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
+                  <span class="font-label-sm text-label-sm text-on-surface-variant">Total Beban</span>
+                  <span class="font-numeric-md text-numeric-md font-bold text-primary tabular-nums" id="donut-total-label">Rp 0</span>
+                  <span class="font-body-sm text-body-sm text-secondary font-medium" id="donut-cat-count">0 Kategori</span>
+                </div>
+              </div>
+              <div id="donut-legend" class="flex flex-col gap-2.5 mt-space-md"></div>
+            </div>
+
+            <!-- Quick Budget Widget -->
+            <div class="bg-surface-container-lowest rounded-xl p-space-md lg:p-space-lg shadow-sm">
+              <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2">
+                  <span class="material-symbols-outlined text-secondary text-[20px]">donut_large</span>
+                  <h3 class="font-headline-sm text-headline-sm text-primary">Batas Pengeluaran Bulanan</h3>
+                </div>
+                <span class="font-label-sm text-label-sm font-bold text-on-surface-variant" id="widget-budget-pct">0% Terpakai</span>
+              </div>
+              <div class="space-y-2">
+                <div class="w-full h-3 rounded-full bg-surface-container overflow-hidden">
+                  <div id="widget-budget-bar" class="h-full bg-secondary rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+                <div class="flex justify-between items-center font-body-sm text-body-sm pt-1 tabular-nums">
+                  <span class="text-on-surface-variant" id="widget-budget-spent">Terpakai: Rp 0</span>
+                  <span class="font-semibold text-primary" id="widget-budget-rem">Sisa: Rp 0</span>
+                </div>
+              </div>
+              <div class="mt-4 pt-3 border-t border-surface-container flex items-center justify-between font-label-sm text-label-sm">
+                <span class="text-on-surface-variant">Pantau alokasi bulanan</span>
+                <a class="text-secondary font-bold hover:underline" href="anggaran.html">Kelola Limit</a>
+              </div>
+            </div>
+
+            <!-- Financial Insight Card -->
+            <div class="relative overflow-hidden rounded-xl bg-surface-container-low p-space-md lg:p-space-lg shadow-sm">
+              <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-xl bg-secondary-container text-primary flex items-center justify-center shrink-0 shadow-sm">
+                  <span class="material-symbols-outlined text-[20px]">smart_toy</span>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2 mb-1">
+                    <span class="font-label-md text-label-md font-bold text-primary">Asisten Finansial</span>
+                    <span class="px-1.5 py-0.5 rounded bg-secondary text-on-secondary font-label-sm text-[10px]">Aktif</span>
+                  </div>
+                  <p class="font-body-md text-body-md text-on-surface font-medium leading-snug" id="coach-message">
+                    Memuat ringkasan arus kas...
+                  </p>
+                  <p class="font-body-sm text-body-sm text-on-surface-variant mt-2" id="coach-submessage">
+                    Data diperbarui otomatis setiap ada mutasi baru.
+                  </p>
+                </div>
+              </div>
+              <div class="mt-4 flex items-center justify-end gap-2">
+                <button id="coach-dismiss-btn" class="px-3 py-1.5 rounded-lg bg-surface-container-lowest font-label-sm text-label-sm text-on-surface-variant hover:text-primary transition-colors" type="button">Tutup</button>
+                <button id="coach-action-btn" class="px-3 py-1.5 rounded-lg bg-primary-container text-on-primary font-label-sm text-label-sm font-semibold hover:bg-primary transition-colors" type="button">Kelola Anggaran</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Quick Add Transaction Modal -->
+  <div id="quick-modal" data-modal class="fixed inset-0 z-[60] bg-primary/40 backdrop-blur-sm hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full max-w-md bg-surface-container-lowest rounded-t-2xl sm:rounded-2xl p-space-lg flex flex-col gap-space-md shadow-2xl animate-modal-in">
+      <div class="w-12 h-1 bg-outline-variant rounded-full mx-auto sm:hidden"></div>
+      <div class="flex items-center justify-between">
+        <h3 id="quick-modal-title" class="font-headline-md text-headline-md text-primary font-bold">Catat Transaksi Cepat</h3>
+        <button data-quick-close class="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-primary" type="button">
+          <span class="material-symbols-outlined text-[18px]">close</span>
+        </button>
+      </div>
+      <form id="quick-form" class="flex flex-col gap-space-sm" novalidate>
+        <div class="flex flex-col" data-field-group>
+          <label class="font-label-sm text-label-sm text-on-surface-variant mb-1" for="quick-title">Nama Transaksi</label>
+          <input id="quick-title" data-field-box class="w-full px-3 py-2.5 bg-surface-container-low rounded-lg font-body-md text-body-md text-on-surface outline-none focus:ring-2 focus:ring-secondary-container" placeholder="Misal: Makan Siang, Bensin, Gaji..." type="text" />
+        </div>
+        <div class="grid grid-cols-2 gap-space-sm">
+          <div class="flex flex-col" data-field-group>
+            <label class="font-label-sm text-label-sm text-on-surface-variant mb-1" for="quick-amount">Nominal (Rp)</label>
+            <input id="quick-amount" data-field-box min="1" class="w-full px-3 py-2.5 bg-surface-container-low rounded-lg font-numeric-md text-numeric-md text-on-surface outline-none focus:ring-2 focus:ring-secondary-container" placeholder="50000" type="number" />
+          </div>
+          <div class="flex flex-col" data-field-group>
+            <label class="font-label-sm text-label-sm text-on-surface-variant mb-1" for="quick-category">Kategori</label>
+            <select id="quick-category" data-field-box class="w-full px-3 py-2.5 bg-surface-container-low rounded-lg font-body-md text-body-md text-on-surface outline-none focus:ring-2 focus:ring-secondary-container"></select>
+          </div>
+        </div>
+        <div class="flex flex-col" data-field-group>
+          <label class="font-label-sm text-label-sm text-on-surface-variant mb-1" for="quick-wallet">Akun / Dompet</label>
+          <select id="quick-wallet" data-field-box class="w-full px-3 py-2.5 bg-surface-container-low rounded-lg font-body-md text-body-md text-on-surface outline-none focus:ring-2 focus:ring-secondary-container">
+            <option value="GoPay e-Wallet">GoPay e-Wallet</option>
+            <option value="Bank BCA">Bank BCA</option>
+            <option value="Bank Mandiri">Bank Mandiri</option>
+            <option value="Bank BRI">Bank BRI</option>
+            <option value="ShopeePay">ShopeePay</option>
+            <option value="OVO">OVO</option>
+            <option value="Tunai / Dompet Utama">Tunai / Dompet Utama</option>
+          </select>
+        </div>
+        <div class="flex gap-space-sm pt-2">
+          <button data-quick-close class="flex-1 py-2.5 rounded-lg bg-surface-container text-on-surface font-label-md text-label-md" type="button">Batal</button>
+          <button id="quick-save-btn" class="flex-1 py-2.5 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md font-semibold hover:bg-primary flex items-center justify-center gap-1.5" type="submit">Simpan</button>
+        </div>
+      </form>
+      <a id="quick-full-form-link" href="tambah-transaksi.html" class="text-center font-label-sm text-label-sm text-secondary font-semibold hover:underline">Buka Formulir Lengkap →</a>
+    </div>
+  </div>
+
+  <nav id="app-mobile-nav"></nav>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/core/duitku.js"></script>
+  <script src="assets/js/core/reminders.js"></script>
+  <script src="assets/js/pages/dashboard.js"></script>
+</body>
+</html>
