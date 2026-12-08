@@ -32,8 +32,21 @@
 
   // Supabase client & active room subscription state
   let sbTransport = null;
+  let sbSessionInfo = null;
   let sbRefreshTimer = null;
   let activeRoomSub = null;
+
+  // Phase 4: Client-Side E2EE Media State & Vercel Invocation Debouncers
+  let stagedMedia = null;
+  let activeUploadAbort = null;
+  let isUploadingMedia = false;
+  const mediaThumbUrlCache = new Map(); // mediaUuid -> blobUrl
+  const mediaMainUrlCache = new Map(); // mediaUuid -> blobUrl
+  const deletedOrExpiredMediaSet = new Set(); // mediaUuid
+  const mediaInflightDownloads = new Map(); // `${mediaUuid}:${role}` -> Promise<string>
+  let mediaLazyObserver = null;
+  const lastNotifyPingByConv = new Map(); // convUuid -> epochMs
+  let markReadDebounceTimer = null;
 
   function renderAvatarInner(avatarUrl, displayName, iconCls = "text-[20px]") {
     const esc = DuitKu.escapeHtml;
@@ -119,6 +132,7 @@
   async function initSupabaseTransport() {
     if (window.__DUITKU_MOCK_SUPABASE_TRANSPORT__) {
       sbTransport = window.__DUITKU_MOCK_SUPABASE_TRANSPORT__;
+      sbSessionInfo = window.__DUITKU_MOCK_SUPABASE_SESSION__ || null;
       return true;
     }
 
@@ -140,6 +154,11 @@
     }
 
     const tokenData = await DuitKu.api.chat.mintToken();
+    sbSessionInfo = {
+      supabaseUrl: tokenData.supabaseUrl,
+      supabaseAnonKey: tokenData.supabaseAnonKey,
+      accessToken: tokenData.accessToken
+    };
     const client = window.supabase.createClient(tokenData.supabaseUrl, tokenData.supabaseAnonKey, {
       auth: {
         persistSession: false,
@@ -197,7 +216,8 @@
             aad: encryptedPacket.aad,
             sender_signature: encryptedPacket.senderSignature,
             device_envelopes: encryptedPacket.deviceEnvelopes,
-            has_media: false
+            has_media: Boolean(encryptedPacket.hasMedia),
+            media_ref_uuid: encryptedPacket.mediaRefUuid || null
           })
           .select("*")
           .single();
@@ -592,20 +612,504 @@
 
     const transportReady = Boolean(sbTransport);
     const canCompose = Boolean(activeConv.canSend && transportReady);
+    const canAttachMedia = Boolean(
+      canCompose &&
+        activeConv.state === "ACTIVE" &&
+        activeConv.canSendMedia !== false
+    );
+    const attachBtn = document.getElementById("btn-attach-media");
+    if (attachBtn) {
+      attachBtn.classList.toggle("opacity-45", !canAttachMedia);
+      attachBtn.setAttribute("aria-disabled", canAttachMedia ? "false" : "true");
+    }
+
     if (composerInput && sendBtn) {
       composerInput.disabled = !canCompose;
-      sendBtn.disabled = !canCompose;
-      sendBtn.classList.toggle("opacity-50", !canCompose);
-      sendBtn.classList.toggle("cursor-not-allowed", !canCompose);
+      sendBtn.disabled = !canCompose || isUploadingMedia;
+      sendBtn.classList.toggle("opacity-50", !canCompose || isUploadingMedia);
+      sendBtn.classList.toggle("cursor-not-allowed", !canCompose || isUploadingMedia);
       if (!transportReady) {
         composerInput.placeholder = "Aktifkan konfigurasi Supabase untuk mengirim pesan...";
       } else if (!activeConv.canSend) {
         composerInput.placeholder = !activeConv.initiatedByMe
           ? "Setujui permintaan pesan di atas untuk membalas..."
           : "Kuota 3 pesan perkenalan habis — menunggu persetujuan...";
+      } else if (stagedMedia) {
+        composerInput.placeholder = "Tambahkan keterangan foto/video (opsional)...";
       } else {
         composerInput.placeholder = "Tulis pesan terenkripsi...";
       }
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+   * Phase 4: Client-Side E2EE Media Lifecycle, Lazy Decryption & Lightbox
+   * ------------------------------------------------------------------------ */
+  function revokeActiveThreadMediaUrls() {
+    if (mediaLazyObserver) {
+      mediaLazyObserver.disconnect();
+      mediaLazyObserver = null;
+    }
+    for (const url of mediaThumbUrlCache.values()) {
+      try {
+        URL.revokeObjectURL(url);
+      } catch (_) {}
+    }
+    for (const url of mediaMainUrlCache.values()) {
+      try {
+        URL.revokeObjectURL(url);
+      } catch (_) {}
+    }
+    mediaThumbUrlCache.clear();
+    mediaMainUrlCache.clear();
+    mediaInflightDownloads.clear();
+  }
+
+  function clearStagedMedia({ cancelInFlight = true } = {}) {
+    if (cancelInFlight && activeUploadAbort) {
+      try {
+        activeUploadAbort();
+      } catch (_) {}
+      activeUploadAbort = null;
+    }
+    if (stagedMedia && stagedMedia.previewUrl) {
+      try {
+        URL.revokeObjectURL(stagedMedia.previewUrl);
+      } catch (_) {}
+    }
+    stagedMedia = null;
+    isUploadingMedia = false;
+
+    const bar = document.getElementById("chat-media-stage-bar");
+    const progWrap = document.getElementById("chat-media-progress-wrap");
+    const retryBtn = document.getElementById("btn-retry-staged-media");
+    const fileInput = document.getElementById("chat-media-file-input");
+    if (bar) {
+      bar.classList.add("hidden");
+      bar.classList.remove("flex");
+    }
+    if (progWrap) {
+      progWrap.classList.add("hidden");
+      progWrap.classList.remove("flex");
+    }
+    if (retryBtn) retryBtn.classList.add("hidden");
+    if (fileInput) fileInput.value = "";
+    updateThreadHeaderUi();
+  }
+
+  function updateStagedProgressUi({ visible, percent = 0, label = "" }) {
+    const wrap = document.getElementById("chat-media-progress-wrap");
+    const bar = document.getElementById("chat-media-progress-bar");
+    const lbl = document.getElementById("chat-media-progress-label");
+    const pct = document.getElementById("chat-media-progress-pct");
+    if (!wrap) return;
+    if (!visible) {
+      wrap.classList.add("hidden");
+      wrap.classList.remove("flex");
+      return;
+    }
+    wrap.classList.remove("hidden");
+    wrap.classList.add("flex");
+    const safePct = Math.max(0, Math.min(100, Math.round(percent)));
+    if (bar) bar.style.width = `${safePct}%`;
+    if (lbl && label) lbl.textContent = label;
+    if (pct) pct.textContent = `${safePct}%`;
+  }
+
+  async function handleSelectMediaFile(file) {
+    if (!file || !activeConv) return;
+    if (!window.DuitKuE2EEMedia) {
+      DuitKu.showToast("Modul enkripsi media belum termuat.", "error");
+      return;
+    }
+
+    clearStagedMedia();
+    try {
+      const prepared = await DuitKuE2EEMedia.prepareMediaFile(file);
+      stagedMedia = prepared;
+
+      const bar = document.getElementById("chat-media-stage-bar");
+      const thumbBox = document.getElementById("staged-media-thumb-box");
+      const titleEl = document.getElementById("staged-media-title");
+      const metaEl = document.getElementById("staged-media-meta");
+      const retryBtn = document.getElementById("btn-retry-staged-media");
+
+      if (thumbBox) {
+        if (prepared.previewUrl) {
+          thumbBox.innerHTML = `<img src="${DuitKu.escapeHtml(
+            prepared.previewUrl
+          )}" alt="Pratinjau" class="w-full h-full object-cover" />`;
+        } else {
+          thumbBox.innerHTML = `<span class="material-symbols-outlined text-[20px]">${
+            prepared.kind === "video" ? "videocam" : "image"
+          }</span>`;
+        }
+      }
+
+      if (titleEl) {
+        titleEl.textContent =
+          prepared.kind === "video"
+            ? `Video Terenkripsi • ${prepared.fileName}`
+            : `Foto Terkompresi • ${prepared.fileName}`;
+      }
+
+      if (metaEl) {
+        const sizeLabel = DuitKuE2EEMedia.formatBytes(prepared.compressedSize);
+        const savedNote =
+          prepared.kind === "image" && prepared.originalSize > prepared.compressedSize * 1.15
+            ? ` (dari ${DuitKuE2EEMedia.formatBytes(prepared.originalSize)}, EXIF dihapus)`
+            : prepared.kind === "image"
+            ? " (metadata EXIF/GPS dihapus)"
+            : prepared.durationSec
+            ? ` • ${prepared.durationSec} dtk`
+            : "";
+        metaEl.textContent = `${sizeLabel}${savedNote} • ${prepared.width}×${prepared.height}`;
+      }
+
+      if (retryBtn) retryBtn.classList.add("hidden");
+      updateStagedProgressUi({ visible: false });
+      if (bar) {
+        bar.classList.remove("hidden");
+        bar.classList.add("flex");
+      }
+      updateThreadHeaderUi();
+    } catch (err) {
+      DuitKu.showToast(err.message || "Gagal memproses file media.", "error");
+    }
+  }
+
+  function formatRemainingExpiryShort(expiresIso) {
+    if (!expiresIso) return "";
+    const diffMs = new Date(expiresIso).getTime() - Date.now();
+    if (!Number.isFinite(diffMs) || diffMs <= 0) return "Kedaluwarsa";
+    const hours = Math.ceil(diffMs / 3600000);
+    if (hours <= 48) return `${hours}j`;
+    const days = Math.ceil(hours / 24);
+    return `${days}h`;
+  }
+
+  function isMediaExpiredOrDeleted(media) {
+    if (!media || !media.mediaUuid) return true;
+    if (deletedOrExpiredMediaSet.has(media.mediaUuid)) return true;
+    if (media.expiresAt && new Date(media.expiresAt).getTime() <= Date.now()) {
+      return true;
+    }
+    return false;
+  }
+
+  async function ensureDecryptedMediaUrl(media, convUuid, role = "thumb") {
+    const mediaUuid = String(media.mediaUuid || "").toLowerCase();
+    const isThumb = role === "thumb";
+    const cache = isThumb ? mediaThumbUrlCache : mediaMainUrlCache;
+    if (cache.has(mediaUuid)) return cache.get(mediaUuid);
+
+    const objectKey = isThumb ? media.thumbObjectKey : media.objectKey;
+    const keyB64Url = isThumb ? media.thumbKey : media.fileKey;
+    const ivB64Url = isThumb ? media.thumbIv : media.fileIv;
+    const expectedSha = isThumb ? media.thumbSha256 : media.sha256;
+
+    if (!objectKey || !keyB64Url || !ivB64Url) {
+      if (isThumb && media.objectKey && media.fileKey && media.kind === "image") {
+        return ensureDecryptedMediaUrl(media, convUuid, "main");
+      }
+      throw new Error("Parameter kunci dekripsi media E2EE tidak lengkap.");
+    }
+
+    const inflightKey = `${mediaUuid}:${role}`;
+    if (mediaInflightDownloads.has(inflightKey)) {
+      return mediaInflightDownloads.get(inflightKey);
+    }
+
+    const task = (async () => {
+      let directDownloadUrl = null;
+      if (media.provider === "s3") {
+        const statusRes = await DuitKu.api.media.getAttachment(mediaUuid);
+        directDownloadUrl = isThumb
+          ? statusRes.attachment?.thumbDownloadUrl
+          : statusRes.attachment?.mainDownloadUrl;
+      }
+
+      const cipherBytes = await DuitKuE2EEMedia.downloadCiphertextDirect({
+        storageProvider: media.provider || "supabase",
+        bucketName: media.bucket || "chat-media-e2ee",
+        objectKey,
+        supabaseSession: sbSessionInfo,
+        directDownloadUrl
+      });
+
+      const plainBytes = await DuitKuE2EEMedia.decryptBytesAesGcm(cipherBytes, {
+        keyB64Url,
+        ivB64Url,
+        expectedSha256Hex: expectedSha || null,
+        convUuid,
+        mediaUuid,
+        role: isThumb ? "thumb" : "main"
+      });
+
+      const outMime = isThumb ? "image/jpeg" : media.mime || "application/octet-stream";
+      const blob = new Blob([plainBytes], { type: outMime });
+      const blobUrl = URL.createObjectURL(blob);
+      cache.set(mediaUuid, blobUrl);
+      return blobUrl;
+    })();
+
+    mediaInflightDownloads.set(inflightKey, task);
+    try {
+      return await task;
+    } catch (err) {
+      if (err && (err.isGone || err.status === 410 || err.status === 404)) {
+        deletedOrExpiredMediaSet.add(mediaUuid);
+      }
+      throw err;
+    } finally {
+      mediaInflightDownloads.delete(inflightKey);
+    }
+  }
+
+  function findMediaByUuidInThread(mediaUuid) {
+    const clean = String(mediaUuid || "").toLowerCase();
+    for (const m of renderedMessages) {
+      const med = m.decrypted?.ok ? m.decrypted?.payload?.media : null;
+      if (med && String(med.mediaUuid || "").toLowerCase() === clean) {
+        return { message: m, media: med };
+      }
+    }
+    return null;
+  }
+
+  function observeLazyMediaThumbnails() {
+    if (!activeConv) return;
+    if (mediaLazyObserver) {
+      mediaLazyObserver.disconnect();
+    }
+
+    const loadThumbForEl = async (el) => {
+      const mediaUuid = el.getAttribute("data-lazy-media-uuid");
+      if (!mediaUuid || el.getAttribute("data-thumb-loaded") === "1") return;
+      const found = findMediaByUuidInThread(mediaUuid);
+      if (!found || isMediaExpiredOrDeleted(found.media)) return;
+
+      el.setAttribute("data-thumb-loaded", "1");
+      try {
+        const thumbUrl = await ensureDecryptedMediaUrl(
+          found.media,
+          activeConv.conversationUuid,
+          found.media.thumbObjectKey ? "thumb" : "main"
+        );
+        const img = el.querySelector("img[data-media-thumb-img]");
+        const placeholder = el.querySelector("[data-media-thumb-placeholder]");
+        if (img) {
+          img.src = thumbUrl;
+          img.classList.remove("hidden");
+        }
+        if (placeholder) {
+          placeholder.classList.add("hidden");
+        }
+      } catch (err) {
+        if (err && err.isGone) {
+          renderMessageStream(false);
+        }
+      }
+    };
+
+    const targets = document.querySelectorAll("[data-lazy-media-uuid]");
+    if (!targets.length) return;
+
+    if (!("IntersectionObserver" in window)) {
+      targets.forEach((el) => loadThumbForEl(el));
+      return;
+    }
+
+    mediaLazyObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            mediaLazyObserver.unobserve(entry.target);
+            loadThumbForEl(entry.target);
+          }
+        });
+      },
+      {
+        root: document.getElementById("chat-messages-list"),
+        rootMargin: "160px"
+      }
+    );
+
+    targets.forEach((el) => mediaLazyObserver.observe(el));
+  }
+
+  function renderMediaBubbleHtml(m, media, isMine) {
+    const esc = DuitKu.escapeHtml;
+    const mediaUuid = String(media.mediaUuid || "").toLowerCase();
+
+    if (isMediaExpiredOrDeleted(media)) {
+      return `
+        <div class="mb-1.5 px-3 py-2.5 rounded-xl ${
+          isMine ? "bg-black/20 text-on-primary/85" : "bg-surface-container-low text-on-surface-variant"
+        } flex items-center gap-2">
+          <span class="material-symbols-outlined text-[18px] opacity-80">hide_image</span>
+          <span class="font-body-sm text-[12px] italic">Lampiran media terenkripsi telah dihapus atau masa simpannya berakhir.</span>
+        </div>`;
+    }
+
+    const cachedThumb =
+      mediaThumbUrlCache.get(mediaUuid) ||
+      (media.kind === "image" ? mediaMainUrlCache.get(mediaUuid) : null) ||
+      "";
+    const cachedVideoUrl = media.kind === "video" ? mediaMainUrlCache.get(mediaUuid) : "";
+    const sizeStr = window.DuitKuE2EEMedia
+      ? DuitKuE2EEMedia.formatBytes(media.size || media.encryptedSize || 0)
+      : "";
+    const expStr = formatRemainingExpiryShort(media.expiresAt);
+    const deleteBtnHtml = isMine
+      ? `<button type="button" data-delete-media-uuid="${esc(
+          mediaUuid
+        )}" title="Hapus media terenkripsi dari penyimpanan" class="px-1.5 py-0.5 rounded bg-black/45 hover:bg-error text-white font-label-sm text-[10px] font-bold inline-flex items-center gap-0.5 transition-colors">
+           <span class="material-symbols-outlined text-[12px]">delete</span>
+           <span>Hapus</span>
+         </button>`
+      : "";
+
+    if (media.kind === "video" && cachedVideoUrl) {
+      return `
+        <div class="mb-1.5 rounded-xl overflow-hidden bg-black relative">
+          <video src="${esc(cachedVideoUrl)}" controls playsinline class="w-full max-h-64 object-contain bg-black"></video>
+          <div class="px-2.5 py-1.5 bg-black/75 text-white flex items-center justify-between gap-2 text-[10px] font-label-sm">
+            <span>Video E2EE • ${esc(sizeStr)}${expStr ? ` • ${esc(expStr)}` : ""}</span>
+            ${deleteBtnHtml}
+          </div>
+        </div>`;
+    }
+
+    const actionAttr =
+      media.kind === "video"
+        ? `data-play-video-uuid="${esc(mediaUuid)}"`
+        : `data-open-image-uuid="${esc(mediaUuid)}"`;
+
+    return `
+      <div class="mb-1.5 rounded-xl overflow-hidden border ${
+        isMine ? "border-white/15 bg-black/20" : "border-outline-variant/25 bg-surface-container-low"
+      } relative group" data-lazy-media-uuid="${esc(mediaUuid)}" ${
+        cachedThumb ? 'data-thumb-loaded="1"' : ""
+      }>
+        <button type="button" ${actionAttr} class="w-full block relative text-left focus:outline-none">
+          <img data-media-thumb-img src="${esc(cachedThumb)}" alt="Lampiran Terenkripsi E2EE" class="${
+            cachedThumb ? "" : "hidden "
+          }w-full max-h-60 min-h-[132px] object-cover block" />
+          <div data-media-thumb-placeholder class="${
+            cachedThumb ? "hidden " : ""
+          }w-full h-36 flex flex-col items-center justify-center gap-1 px-4 text-center">
+            <span class="material-symbols-outlined text-[24px] opacity-80">${
+              media.kind === "video" ? "movie" : "encrypted"
+            }</span>
+            <span class="font-label-sm text-[11px] opacity-85">Mendekripsi pratinjau E2EE...</span>
+          </div>
+          ${
+            media.kind === "video"
+              ? `<div class="absolute inset-0 flex items-center justify-center bg-black/30">
+                   <div class="w-11 h-11 rounded-full bg-black/65 text-white flex items-center justify-center shadow-lg">
+                     <span class="material-symbols-outlined text-[24px]">play_arrow</span>
+                   </div>
+                 </div>`
+              : ""
+          }
+        </button>
+        <div class="px-2.5 py-1.5 flex items-center justify-between gap-2 text-[10px] font-label-sm ${
+          isMine ? "bg-black/25 text-on-primary/90" : "bg-surface-container text-on-surface-variant"
+        }">
+          <span class="truncate">${media.kind === "video" ? "Video E2EE" : "Foto E2EE"}${
+            sizeStr ? ` • ${esc(sizeStr)}` : ""
+          }${expStr ? ` • Exp ${esc(expStr)}` : ""}</span>
+          ${deleteBtnHtml}
+        </div>
+      </div>`;
+  }
+
+  async function openImageInLightbox(mediaUuid) {
+    if (!activeConv) return;
+    const found = findMediaByUuidInThread(mediaUuid);
+    if (!found) return;
+
+    const modal = document.getElementById("modal-media-lightbox");
+    const imgEl = document.getElementById("lightbox-media-img");
+    const capEl = document.getElementById("lightbox-media-caption");
+    const dlBtn = document.getElementById("btn-download-lightbox-media");
+    if (!modal || !imgEl) return;
+
+    const thumbFallback = mediaThumbUrlCache.get(String(mediaUuid).toLowerCase()) || "";
+    imgEl.src = thumbFallback;
+    if (capEl) {
+      const caption = String(found.message.decrypted?.payload?.text || "").trim();
+      capEl.textContent = caption || `Foto Terenkripsi E2EE • @${activeConv.peer.username}`;
+    }
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+
+    try {
+      const fullUrl = await ensureDecryptedMediaUrl(
+        found.media,
+        activeConv.conversationUuid,
+        "main"
+      );
+      imgEl.src = fullUrl;
+      if (dlBtn) {
+        dlBtn.href = fullUrl;
+        const ext = found.media.mime === "image/png" ? "png" : "jpg";
+        dlBtn.setAttribute("download", `duitku-e2ee-${mediaUuid.slice(0, 8)}.${ext}`);
+      }
+    } catch (err) {
+      closeMediaLightbox();
+      if (err && err.isGone) renderMessageStream(false);
+      DuitKu.showToast(err.message || "Gagal mendekripsi foto resolusi penuh.", "error");
+    }
+  }
+
+  function closeMediaLightbox() {
+    const modal = document.getElementById("modal-media-lightbox");
+    const imgEl = document.getElementById("lightbox-media-img");
+    if (modal) {
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+    if (imgEl) imgEl.src = "";
+  }
+
+  async function decryptAndPlayInlineVideo(mediaUuid) {
+    if (!activeConv) return;
+    const found = findMediaByUuidInThread(mediaUuid);
+    if (!found) return;
+
+    try {
+      DuitKu.showToast("Mengunduh & mendekripsi video E2EE...", "info", 2200);
+      await ensureDecryptedMediaUrl(found.media, activeConv.conversationUuid, "main");
+      renderMessageStream(false);
+    } catch (err) {
+      if (err && err.isGone) renderMessageStream(false);
+      DuitKu.showToast(err.message || "Gagal mendekripsi video.", "error");
+    }
+  }
+
+  async function handleSenderDeleteMedia(mediaUuid) {
+    if (!mediaUuid) return;
+    if (!window.confirm("Hapus file terenkripsi ini secara permanen dari penyimpanan cloud?")) {
+      return;
+    }
+    try {
+      await DuitKu.api.media.deleteAttachment(mediaUuid);
+      const clean = String(mediaUuid).toLowerCase();
+      deletedOrExpiredMediaSet.add(clean);
+      if (mediaThumbUrlCache.has(clean)) {
+        URL.revokeObjectURL(mediaThumbUrlCache.get(clean));
+        mediaThumbUrlCache.delete(clean);
+      }
+      if (mediaMainUrlCache.has(clean)) {
+        URL.revokeObjectURL(mediaMainUrlCache.get(clean));
+        mediaMainUrlCache.delete(clean);
+      }
+      renderMessageStream(false);
+      DuitKu.showToast("File media terenkripsi telah dihapus permanen dari server.", "success");
+    } catch (err) {
+      DuitKu.showToast(err.message || "Gagal menghapus lampiran media.", "error");
     }
   }
 
@@ -622,7 +1126,9 @@
           </div>
           <p class="font-label-md text-label-md text-primary font-bold">Kunci Sesi E2EE Siap</p>
           <p class="font-body-sm text-body-sm text-on-surface-variant max-w-xs">
-            Kirim pesan pertamamu kepada @${esc(activeConv?.peer?.username || "teman")}. Setiap pesan dibungkus kunci unik AES-256-GCM.
+            Kirim pesan teks, foto, atau video terenkripsi kepada @${esc(
+              activeConv?.peer?.username || "teman"
+            )}. Setiap paket dibungkus kunci unik AES-256-GCM.
           </p>
         </div>`;
       return;
@@ -642,10 +1148,18 @@
 
         let bodyHtml;
         if (m.decrypted && m.decrypted.ok && m.decrypted.payload) {
-          const text = String(m.decrypted.payload.text || "");
-          bodyHtml = `<p class="font-body-md text-[14px] leading-relaxed whitespace-pre-wrap break-words">${esc(
-            text
-          )}</p>`;
+          const payload = m.decrypted.payload;
+          const mediaHtml =
+            payload.media && payload.media.mediaUuid
+              ? renderMediaBubbleHtml(m, payload.media, isMine)
+              : "";
+          const text = String(payload.text || "");
+          const textHtml = text
+            ? `<p class="font-body-md text-[14px] leading-relaxed whitespace-pre-wrap break-words">${esc(
+                text
+              )}</p>`
+            : "";
+          bodyHtml = `${mediaHtml}${textHtml}`;
         } else {
           bodyHtml = `<p class="font-body-sm text-[12px] italic opacity-85 flex items-center gap-1">
             <span class="material-symbols-outlined text-[14px]">key_off</span>
@@ -691,6 +1205,8 @@
     if (scrollToBottom) {
       listEl.scrollTop = listEl.scrollHeight;
     }
+
+    observeLazyMediaThumbnails();
   }
 
   async function decryptAndNormalizeRows(rawRows) {
@@ -708,25 +1224,40 @@
     return out;
   }
 
-  async function markActiveThreadReadIfNeeded() {
+  async function markActiveThreadReadIfNeeded({ immediateApiSync = true } = {}) {
     if (!activeConv) return;
+    const convUuid = activeConv.conversationUuid;
     try {
-      await DuitKu.api.chat.markRead(activeConv.conversationUuid);
+      // 1. Zero-Vercel-cost Realtime Read Receipt via Supabase directly
+      if (sbTransport && activeConv.realtimePrivacy?.showReadReceipts && renderedMessages.length > 0) {
+        const lastMsg = renderedMessages[renderedMessages.length - 1];
+        sbTransport
+          .upsertMyReadReceipt(convUuid, myPublicUuid, lastMsg.id)
+          .catch(() => {});
+      }
+
+      // 2. Sync unread badge reset to TiDB (debounced on live stream to conserve Vercel quota)
+      const syncTiDbRead = async () => {
+        await DuitKu.api.chat.markRead(convUuid);
+      };
+
       activeConv.unreadCount = 0;
-      const idx = conversations.findIndex(
-        (c) => c.conversationUuid === activeConv.conversationUuid
-      );
+      const idx = conversations.findIndex((c) => c.conversationUuid === convUuid);
       if (idx >= 0) conversations[idx].unreadCount = 0;
       updateBadges();
       renderConversationsList();
 
-      if (sbTransport && activeConv.realtimePrivacy?.showReadReceipts && renderedMessages.length > 0) {
-        const lastMsg = renderedMessages[renderedMessages.length - 1];
-        await sbTransport.upsertMyReadReceipt(
-          activeConv.conversationUuid,
-          myPublicUuid,
-          lastMsg.id
-        );
+      if (immediateApiSync) {
+        if (markReadDebounceTimer) {
+          clearTimeout(markReadDebounceTimer);
+          markReadDebounceTimer = null;
+        }
+        await syncTiDbRead();
+      } else if (!markReadDebounceTimer) {
+        markReadDebounceTimer = setTimeout(() => {
+          markReadDebounceTimer = null;
+          syncTiDbRead().catch(() => {});
+        }, 12000);
       }
     } catch (_) {}
   }
@@ -737,6 +1268,8 @@
       activeRoomSub.unsubscribe();
       activeRoomSub = null;
     }
+    clearStagedMedia();
+    revokeActiveThreadMediaUrls();
 
     activeConv = conv;
     renderedMessages = [];
@@ -800,7 +1333,7 @@
           updateThreadHeaderUi();
           renderMessageStream(true);
           if (item.senderUuid !== myPublicUuid) {
-            await markActiveThreadReadIfNeeded();
+            await markActiveThreadReadIfNeeded({ immediateApiSync: false });
           }
         },
         onReadReceipt(receiptRow) {
@@ -837,7 +1370,7 @@
 
     renderMessageStream(true);
     if (conv.unreadCount > 0) {
-      await markActiveThreadReadIfNeeded();
+      await markActiveThreadReadIfNeeded({ immediateApiSync: true });
     }
   }
 
@@ -888,17 +1421,178 @@
     }
   }
 
+  /**
+   * Smart Vercel Quota Saver:
+   * - PENDING_REQUEST always notifies API (enforces persistent 3-message request quota).
+   * - ACTIVE conversation skips redundant push-wake calls if peer is actively online in room
+   *   (throttled to 180s) or if a wake ping was already dispatched within the last 45s.
+   */
+  function shouldDispatchVercelNotifyPing(conv) {
+    if (!conv) return false;
+    if (conv.state !== "ACTIVE") return true;
+    const now = Date.now();
+    const lastAt = lastNotifyPingByConv.get(conv.conversationUuid) || 0;
+    const minIntervalMs = peerIsOnline ? 180000 : 45000;
+    if (now - lastAt < minIntervalMs) {
+      return false;
+    }
+    lastNotifyPingByConv.set(conv.conversationUuid, now);
+    return true;
+  }
+
+  async function uploadAndConfirmStagedMedia(convUuid) {
+    const media = stagedMedia;
+    if (!media) return null;
+
+    const ttlSelect = document.getElementById("chat-media-ttl-select");
+    const ttlHours = parseInt(ttlSelect?.value || "720", 10) || 720;
+    const retryBtn = document.getElementById("btn-retry-staged-media");
+    if (retryBtn) retryBtn.classList.add("hidden");
+
+    isUploadingMedia = true;
+    updateThreadHeaderUi();
+    updateStagedProgressUi({
+      visible: true,
+      percent: 4,
+      label: "Meminta slot unggah terenkripsi..."
+    });
+
+    const predictedMainBytes = DuitKuE2EEMedia.predictEncryptedByteLength(
+      media.mainBytes.byteLength
+    );
+    const predictedThumbBytes = media.thumbBytes
+      ? DuitKuE2EEMedia.predictEncryptedByteLength(media.thumbBytes.byteLength)
+      : null;
+
+    const intentRes = await DuitKu.api.media.createUploadIntent({
+      conversationUuid: convUuid,
+      mediaKind: media.kind,
+      mimeType: media.mimeType,
+      encryptedSize: predictedMainBytes,
+      thumbEncryptedSize: predictedThumbBytes,
+      ttlHours
+    });
+    const intent = intentRes.intent;
+
+    updateStagedProgressUi({
+      visible: true,
+      percent: 12,
+      label: "Mengenkripsi dengan AES-256-GCM di perangkat..."
+    });
+
+    const mainCipher = await DuitKuE2EEMedia.encryptBytesAesGcm(media.mainBytes, {
+      convUuid,
+      mediaUuid: intent.mediaUuid,
+      role: "main"
+    });
+    const thumbCipher =
+      media.thumbBytes && intent.thumbUploadUrl
+        ? await DuitKuE2EEMedia.encryptBytesAesGcm(media.thumbBytes, {
+            convUuid,
+            mediaUuid: intent.mediaUuid,
+            role: "thumb"
+          })
+        : null;
+
+    if (thumbCipher && intent.thumbUploadUrl) {
+      const thumbTask = DuitKuE2EEMedia.uploadCiphertextPut(
+        intent.thumbUploadUrl,
+        thumbCipher.cipherBytes
+      );
+      activeUploadAbort = thumbTask.abort;
+      await thumbTask.promise;
+    }
+
+    const mainTask = DuitKuE2EEMedia.uploadCiphertextPut(
+      intent.mainUploadUrl,
+      mainCipher.cipherBytes,
+      {
+        onProgress({ percent }) {
+          const scaled = 18 + Math.round((percent / 100) * 74);
+          updateStagedProgressUi({
+            visible: true,
+            percent: scaled,
+            label: `Mengunggah ciphertext langsung ke penyimpanan...`
+          });
+        }
+      }
+    );
+    activeUploadAbort = mainTask.abort;
+    await mainTask.promise;
+    activeUploadAbort = null;
+
+    updateStagedProgressUi({
+      visible: true,
+      percent: 96,
+      label: "Memverifikasi integritas objek..."
+    });
+
+    const confirmRes = await DuitKu.api.media.confirmUpload(intent.mediaUuid, {
+      ciphertextSha256: mainCipher.sha256Hex,
+      thumbCiphertextSha256: thumbCipher ? thumbCipher.sha256Hex : null
+    });
+    const confirmed = confirmRes.attachment;
+
+    // Pre-warm local decrypted blob cache so sender sees instant high-res render with 0 re-download!
+    const cleanId = String(confirmed.mediaUuid).toLowerCase();
+    const mainBlobUrl = URL.createObjectURL(
+      new Blob([media.mainBytes], { type: media.mimeType })
+    );
+    mediaMainUrlCache.set(cleanId, mainBlobUrl);
+    if (media.thumbBytes) {
+      const thumbBlobUrl = URL.createObjectURL(
+        new Blob([media.thumbBytes], { type: "image/jpeg" })
+      );
+      mediaThumbUrlCache.set(cleanId, thumbBlobUrl);
+    }
+
+    updateStagedProgressUi({
+      visible: true,
+      percent: 100,
+      label: "Terenkripsi & siap dikirim!"
+    });
+
+    return {
+      v: 1,
+      mediaUuid: confirmed.mediaUuid,
+      provider: confirmed.storageProvider,
+      bucket: confirmed.bucketName,
+      objectKey: confirmed.objectKey,
+      thumbObjectKey: confirmed.thumbObjectKey,
+      kind: media.kind,
+      mime: media.mimeType,
+      width: media.width,
+      height: media.height,
+      durationSec: media.durationSec,
+      size: media.compressedSize,
+      encryptedSize: confirmed.encryptedSize,
+      expiresAt: confirmed.expiresAt,
+      fileKey: mainCipher.keyB64Url,
+      fileIv: mainCipher.ivB64Url,
+      sha256: mainCipher.sha256Hex,
+      thumbKey: thumbCipher ? thumbCipher.keyB64Url : null,
+      thumbIv: thumbCipher ? thumbCipher.ivB64Url : null,
+      thumbSha256: thumbCipher ? thumbCipher.sha256Hex : null
+    };
+  }
+
   async function handleSendMessage(e) {
-    e.preventDefault();
-    if (!activeConv || !sbTransport) return;
+    if (e && typeof e.preventDefault === "function") e.preventDefault();
+    if (!activeConv || !sbTransport || isUploadingMedia) return;
 
     const input = document.getElementById("chat-composer-input");
     const btn = document.getElementById("btn-send-encrypted-msg");
     const rawText = String(input?.value || "").trim();
-    if (!rawText) return;
+    const hasStagedMedia = Boolean(stagedMedia);
+    if (!rawText && !hasStagedMedia) return;
 
     DuitKu.form.setButtonLoading(btn, true, "...");
     try {
+      let mediaEnvelope = null;
+      if (hasStagedMedia) {
+        mediaEnvelope = await uploadAndConfirmStagedMedia(activeConv.conversationUuid);
+      }
+
       const msgUuid = crypto.randomUUID().toLowerCase();
       const allowClaimOpk = activeConv.state === "ACTIVE";
       const packet = await DuitKuE2EE.encryptMessageForConversation({
@@ -907,20 +1601,31 @@
         senderUuid: myPublicUuid,
         peerUuid: activeConv.peer.publicUuid,
         payloadObj: {
-          kind: "text",
+          kind: mediaEnvelope ? mediaEnvelope.kind : "text",
           text: rawText,
+          media: mediaEnvelope || undefined,
           sentAt: new Date().toISOString()
         },
         allowClaimOpk
       });
+      packet.hasMedia = Boolean(mediaEnvelope);
+      packet.mediaRefUuid = mediaEnvelope ? mediaEnvelope.mediaUuid : null;
 
       const insertedRow = await sbTransport.insertMessage(packet);
-      const notifyRes = await DuitKu.api.chat.notifyMessage(activeConv.conversationUuid, {
-        messageId: packet.id,
-        hasMedia: false
-      });
 
-      input.value = "";
+      const shouldNotifyApi = shouldDispatchVercelNotifyPing(activeConv);
+      let notifyRes = null;
+      if (shouldNotifyApi) {
+        notifyRes = await DuitKu.api.chat.notifyMessage(activeConv.conversationUuid, {
+          messageId: packet.id,
+          hasMedia: Boolean(mediaEnvelope)
+        });
+      }
+
+      if (input) input.value = "";
+      if (hasStagedMedia) {
+        clearStagedMedia({ cancelInFlight: false });
+      }
       if (notifyRes && notifyRes.conversation) {
         activeConv = notifyRes.conversation;
         updateThreadHeaderUi();
@@ -938,6 +1643,8 @@
             aad: packet.aad,
             sender_signature: packet.senderSignature,
             device_envelopes: packet.deviceEnvelopes,
+            has_media: Boolean(mediaEnvelope),
+            media_ref_uuid: mediaEnvelope ? mediaEnvelope.mediaUuid : null,
             created_at: new Date().toISOString()
           }
         ]);
@@ -945,11 +1652,38 @@
         renderMessageStream(true);
       }
 
-      await refreshAllLists();
+      if (shouldNotifyApi) {
+        await refreshAllLists();
+      } else {
+        activeConv.lastMessageAt = new Date().toISOString();
+        renderConversationsList();
+      }
     } catch (err) {
-      DuitKu.showToast(err.message || "Gagal mengenkripsi atau mengirim pesan.", "error", 5000);
+      isUploadingMedia = false;
+      activeUploadAbort = null;
+      updateThreadHeaderUi();
+      if (err && err.isAborted) {
+        DuitKu.showToast("Unggahan media terenkripsi dibatalkan.", "info");
+      } else {
+        if (stagedMedia) {
+          const retryBtn = document.getElementById("btn-retry-staged-media");
+          if (retryBtn) retryBtn.classList.remove("hidden");
+          updateStagedProgressUi({
+            visible: true,
+            percent: 0,
+            label: "Unggahan gagal — ketuk Coba Lagi"
+          });
+        }
+        DuitKu.showToast(
+          err.message || "Gagal mengenkripsi atau mengirim pesan.",
+          "error",
+          5000
+        );
+      }
     } finally {
+      isUploadingMedia = false;
       DuitKu.form.setButtonLoading(btn, false);
+      updateThreadHeaderUi();
     }
   }
 
@@ -1138,6 +1872,53 @@
     });
 
     document.getElementById("chat-composer-form")?.addEventListener("submit", handleSendMessage);
+
+    // Phase 4: Media Attachment Picker, Cancel, Retry, & Lightbox Controls
+    document.getElementById("btn-attach-media")?.addEventListener("click", () => {
+      if (!activeConv || !sbTransport || !activeConv.canSend) {
+        DuitKu.showToast("Percakapan belum aktif untuk pengiriman media.", "warning");
+        return;
+      }
+      if (activeConv.state === "PENDING_REQUEST") {
+        DuitKu.showToast(
+          "Lampiran foto & video dikunci selama permintaan pesan belum disetujui penerima.",
+          "warning"
+        );
+        return;
+      }
+      if (activeConv.canSendMedia === false) {
+        DuitKu.showToast(
+          "Penerima menonaktifkan kiriman foto/video dari kontak yang belum diikuti balik.",
+          "warning"
+        );
+        return;
+      }
+      document.getElementById("chat-media-file-input")?.click();
+    });
+
+    document.getElementById("chat-media-file-input")?.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0] ? e.target.files[0] : null;
+      if (file) {
+        await handleSelectMediaFile(file);
+      }
+    });
+
+    document.getElementById("btn-clear-staged-media")?.addEventListener("click", () => {
+      clearStagedMedia({ cancelInFlight: true });
+    });
+
+    document.getElementById("btn-retry-staged-media")?.addEventListener("click", () => {
+      handleSendMessage(null);
+    });
+
+    document.querySelectorAll("[data-close-media-lightbox]").forEach((btn) => {
+      btn.addEventListener("click", closeMediaLightbox);
+    });
+    document.getElementById("modal-media-lightbox")?.addEventListener("click", (e) => {
+      if (e.target && e.target.id === "modal-media-lightbox") {
+        closeMediaLightbox();
+      }
+    });
 
     document.getElementById("chat-composer-input")?.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) {
@@ -1409,15 +2190,21 @@
         DuitKuE2EE.canonicalizeEnvelopesForSignature
           ? DuitKuE2EE.canonicalizeEnvelopesForSignature(envs)
           : "";
+      const payload =
+        msgObj.decrypted && msgObj.decrypted.ok ? msgObj.decrypted.payload : null;
+      let plainSummary = payload ? String(payload.text || "") : "";
+      if (payload && payload.media && payload.media.mediaUuid) {
+        const mediaTag = `[Lampiran ${
+          payload.media.kind === "video" ? "Video" : "Foto"
+        } E2EE: ${payload.media.mediaUuid}]`;
+        plainSummary = plainSummary ? `${mediaTag} ${plainSummary}` : mediaTag;
+      }
       return {
         messageId: msgObj.id,
         senderUuid: msgObj.senderUuid,
         senderDeviceId: String(raw.sender_device_id || raw.senderDeviceId || "").toLowerCase(),
         createdAt: msgObj.createdAt,
-        plaintext:
-          msgObj.decrypted && msgObj.decrypted.ok && msgObj.decrypted.payload
-            ? String(msgObj.decrypted.payload.text || "")
-            : "",
+        plaintext: plainSummary,
         aad: String(raw.aad || ""),
         ciphertext: String(raw.ciphertext || ""),
         envelopeTranscript,
@@ -1505,6 +2292,22 @@
     });
 
     document.getElementById("chat-messages-list")?.addEventListener("click", (e) => {
+      const delMediaBtn = e.target.closest("[data-delete-media-uuid]");
+      if (delMediaBtn) {
+        e.stopPropagation();
+        handleSenderDeleteMedia(delMediaBtn.getAttribute("data-delete-media-uuid"));
+        return;
+      }
+      const openImgBtn = e.target.closest("[data-open-image-uuid]");
+      if (openImgBtn) {
+        openImageInLightbox(openImgBtn.getAttribute("data-open-image-uuid"));
+        return;
+      }
+      const playVidBtn = e.target.closest("[data-play-video-uuid]");
+      if (playVidBtn) {
+        decryptAndPlayInlineVideo(playVidBtn.getAttribute("data-play-video-uuid"));
+        return;
+      }
       const repBtn = e.target.closest("[data-report-msg-id]");
       if (repBtn) {
         openChatReportModal(repBtn.getAttribute("data-report-msg-id"), false);

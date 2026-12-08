@@ -279,8 +279,54 @@
               <!-- Encrypted Messages Stream -->
               <div id="chat-messages-list" class="flex-1 overflow-y-auto p-3.5 sm:p-4 flex flex-col gap-2.5 bg-surface/50"></div>
 
+              <!-- Staged Encrypted Media Preview & Upload Progress Strip -->
+              <div id="chat-media-stage-bar" class="hidden px-3 py-2.5 border-t border-outline-variant/20 bg-surface-container-low/90 flex-col gap-2 shrink-0">
+                <div class="flex items-center justify-between gap-2.5">
+                  <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div id="staged-media-thumb-box" class="w-12 h-12 rounded-xl bg-primary-container text-secondary-container flex items-center justify-center overflow-hidden shrink-0 border border-outline-variant/25">
+                      <span class="material-symbols-outlined text-[20px]">image</span>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-1.5 min-w-0">
+                        <span id="staged-media-title" class="font-label-sm text-label-sm text-primary font-bold truncate">Foto Terenkripsi</span>
+                        <span class="px-1.5 py-0.5 rounded bg-secondary-container/80 text-primary font-label-sm text-[10px] font-bold shrink-0">AES-256-GCM</span>
+                      </div>
+                      <p id="staged-media-meta" class="font-body-sm text-[11px] text-on-surface-variant truncate mt-0.5">Siap dienkripsi di perangkat</p>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <select id="chat-media-ttl-select" aria-label="Masa simpan media" title="Masa simpan otomatis di penyimpanan terenkripsi" class="bg-surface-container-lowest text-primary font-label-sm text-[11px] font-bold px-2 py-1.5 rounded-lg border border-outline-variant/30 outline-none focus:ring-1 focus:ring-secondary">
+                      <option value="720" selected>30 Hari</option>
+                      <option value="168">7 Hari</option>
+                      <option value="24">24 Jam</option>
+                    </select>
+                    <button id="btn-retry-staged-media" type="button" class="hidden px-2.5 py-1.5 rounded-lg bg-secondary-container hover:bg-secondary-fixed text-primary font-label-sm text-[11px] font-bold transition-colors">
+                      Coba Lagi
+                    </button>
+                    <button id="btn-clear-staged-media" type="button" title="Batalkan Lampiran" aria-label="Batalkan Lampiran" class="w-8 h-8 rounded-lg bg-surface-container-lowest hover:bg-error-container text-on-surface-variant hover:text-on-error-container flex items-center justify-center transition-colors">
+                      <span class="material-symbols-outlined text-[17px]">close</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div id="chat-media-progress-wrap" class="hidden flex-col gap-1">
+                  <div class="w-full h-1.5 rounded-full bg-surface-container-highest overflow-hidden">
+                    <div id="chat-media-progress-bar" class="h-full bg-secondary transition-all duration-150" style="width: 0%"></div>
+                  </div>
+                  <div class="flex items-center justify-between text-[10px] font-label-sm text-on-surface-variant">
+                    <span id="chat-media-progress-label">Mengenkripsi &amp; mengunggah...</span>
+                    <span id="chat-media-progress-pct" class="font-bold text-primary">0%</span>
+                  </div>
+                </div>
+              </div>
+
               <!-- Message Composer -->
               <form id="chat-composer-form" class="p-3 border-t border-outline-variant/20 bg-surface-container-lowest flex items-end gap-2 shrink-0" novalidate>
+                <input id="chat-media-file-input" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" class="hidden" />
+                <button id="btn-attach-media" type="button" title="Lampirkan Foto atau Video Terenkripsi E2EE" aria-label="Lampirkan Foto atau Video" class="w-11 h-11 rounded-xl bg-surface-container-low hover:bg-secondary-container/60 text-primary flex items-center justify-center shrink-0 transition-colors">
+                  <span class="material-symbols-outlined text-[20px]">add_photo_alternate</span>
+                </button>
                 <textarea id="chat-composer-input" rows="1" maxlength="4000" placeholder="Tulis pesan terenkripsi..." class="flex-1 bg-surface-container-low text-on-surface font-body-md text-body-md placeholder:text-on-surface-variant px-3.5 py-2.5 rounded-xl outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-secondary-container resize-none max-h-28"></textarea>
                 <button id="btn-send-encrypted-msg" type="submit" aria-label="Kirim Pesan" class="h-11 px-4 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md font-bold inline-flex items-center justify-center gap-1.5 shrink-0 shadow-sm transition-all">
                   <span class="material-symbols-outlined text-[18px]">send</span>
@@ -391,12 +437,40 @@
     </div>
   </div>
 
+  <!-- Decrypted E2EE Image Lightbox Modal -->
+  <div id="modal-media-lightbox" data-modal class="fixed inset-0 z-[85] bg-black/90 backdrop-blur-sm hidden flex-col justify-between p-3 sm:p-5">
+    <div class="flex items-center justify-between gap-2 text-white">
+      <div class="flex items-center gap-1.5 min-w-0">
+        <span class="material-symbols-outlined text-[18px] text-secondary-fixed">lock</span>
+        <span id="lightbox-media-caption" class="font-label-md text-label-md font-bold truncate">Pratinjau Media Terdekripsi</span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <a id="btn-download-lightbox-media" href="#" download="duitku-media.jpg" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-label-sm text-label-sm font-bold inline-flex items-center gap-1.5 transition-colors">
+          <span class="material-symbols-outlined text-[17px]">download</span>
+          <span>Simpan</span>
+        </a>
+        <button type="button" data-close-media-lightbox aria-label="Tutup Pratinjau" class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="flex-1 flex items-center justify-center overflow-hidden my-2">
+      <img id="lightbox-media-img" src="" alt="Media E2EE Terdekripsi" class="max-w-full max-h-[78vh] object-contain rounded-xl shadow-2xl select-none" />
+    </div>
+
+    <p id="lightbox-media-footer" class="text-center font-label-sm text-[11px] text-white/75">
+      Didekripsi langsung di memori perangkat Anda (AES-256-GCM • 0 akses server).
+    </p>
+  </div>
+
   <nav id="app-mobile-nav"></nav>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script src="assets/js/config.js"></script>
   <script src="assets/js/core/duitku.js"></script>
   <script src="assets/js/core/e2ee.js"></script>
+  <script src="assets/js/core/e2ee-media.js"></script>
   <script src="assets/js/core/reminders.js"></script>
   <script src="assets/js/pages/chat.js"></script>
 </body>

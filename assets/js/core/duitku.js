@@ -1232,6 +1232,37 @@
       }
     },
 
+    media: {
+      async createUploadIntent(payload) {
+        return apiRequest("/api/media/upload-intent", {
+          method: "POST",
+          body: JSON.stringify(payload || {})
+        });
+      },
+      async confirmUpload(mediaUuid, payload) {
+        return apiRequest(`/api/media/${encodeURIComponent(mediaUuid)}/confirm`, {
+          method: "POST",
+          body: JSON.stringify(payload || {})
+        });
+      },
+      async getAttachment(mediaUuid) {
+        return apiRequest(`/api/media/${encodeURIComponent(mediaUuid)}`, {
+          method: "GET"
+        });
+      },
+      async batchStatus(conversationUuid, mediaUuids = []) {
+        return apiRequest("/api/media/batch-status", {
+          method: "POST",
+          body: JSON.stringify({ conversationUuid, mediaUuids })
+        });
+      },
+      async deleteAttachment(mediaUuid) {
+        return apiRequest(`/api/media/${encodeURIComponent(mediaUuid)}`, {
+          method: "DELETE"
+        });
+      }
+    },
+
     async changePassword(payload) {
       return apiRequest("/api/profile/password", {
         method: "PUT",
