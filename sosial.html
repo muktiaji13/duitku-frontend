@@ -37,6 +37,19 @@
           </a>
         </div>
 
+        <!-- Social <-> Private E2EE Chat Mode Switcher -->
+        <div class="grid grid-cols-2 p-1 bg-surface-container-high rounded-xl shadow-sm gap-1">
+          <a href="sosial.html" aria-current="page" class="py-2.5 px-3 rounded-lg bg-primary-container text-on-primary font-label-sm sm:font-label-md text-label-sm sm:text-label-md font-bold inline-flex items-center justify-center gap-1.5 shadow-sm">
+            <span class="material-symbols-outlined text-[17px]">group</span>
+            <span>Koneksi &amp; Profil</span>
+          </a>
+          <a href="chat.html" id="link-goto-chat-e2ee" class="py-2.5 px-3 rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface-container-lowest/60 font-label-sm sm:font-label-md text-label-sm sm:text-label-md font-bold inline-flex items-center justify-center gap-1.5 transition-all relative">
+            <span class="material-symbols-outlined text-[17px]">lock</span>
+            <span>Chat Privat (E2EE)</span>
+            <span id="social-to-chat-badge" class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-secondary text-on-secondary font-label-sm text-[10px] font-bold items-center justify-center">0</span>
+          </a>
+        </div>
+
         <!-- My Social Identity Summary Card -->
         <section class="relative overflow-hidden rounded-2xl bg-primary-container text-on-primary p-space-md lg:p-space-lg shadow-md">
           <div class="absolute -right-12 -top-12 w-48 h-48 rounded-full bg-secondary-container/15 blur-2xl pointer-events-none"></div>

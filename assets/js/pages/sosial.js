@@ -55,6 +55,22 @@
       }
     }
 
+    const st = DuitKu.loadState();
+    const chatCount =
+      Math.max(0, Number(st?.socialSummary?.unreadChatCount) || 0) +
+      Math.max(0, Number(st?.socialSummary?.pendingChatRequests) || 0);
+    const toChatBadge = document.getElementById("social-to-chat-badge");
+    if (toChatBadge) {
+      if (chatCount > 0) {
+        toChatBadge.textContent = String(chatCount);
+        toChatBadge.classList.remove("hidden");
+        toChatBadge.classList.add("inline-flex");
+      } else {
+        toChatBadge.classList.add("hidden");
+        toChatBadge.classList.remove("inline-flex");
+      }
+    }
+
     // Populate settings forms
     const unameIn = document.getElementById("input-social-username");
     const nameIn = document.getElementById("input-social-displayname");
@@ -201,7 +217,14 @@
                 </div>
               </div>
             </button>
-            ${renderRelationshipActionBtn(u)}
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${
+                u.relationship !== "SELF"
+                  ? `<a href="chat.html?with=${esc(u.publicUuid)}" title="Kirim Pesan E2EE" aria-label="Chat @${esc(u.username)}" class="w-8 h-8 rounded-xl bg-surface-container hover:bg-secondary-container text-primary flex items-center justify-center transition-colors"><span class="material-symbols-outlined text-[17px]">chat</span></a>`
+                  : ""
+              }
+              ${renderRelationshipActionBtn(u)}
+            </div>
           </div>`
         )
         .join("");
@@ -324,11 +347,17 @@
                 <span class="font-body-sm text-body-sm text-on-surface-variant block truncate">@${esc(u.username)}</span>
               </div>
             </button>
-            ${
-              subtab === "followers"
-                ? `<button type="button" data-remove-follower="${esc(u.publicUuid)}" class="px-3 py-1.5 rounded-xl bg-surface-container-highest hover:bg-error-container text-primary hover:text-on-error-container font-label-sm text-label-sm font-bold shrink-0 transition-colors">Hapus</button>`
-                : `<button type="button" data-action-unfollow="${esc(u.publicUuid)}" class="px-3 py-1.5 rounded-xl bg-secondary-container hover:bg-error-container text-primary hover:text-on-error-container font-label-sm text-label-sm font-bold shrink-0 transition-colors">Berhenti Ikuti</button>`
-            }
+            <div class="flex items-center gap-1.5 shrink-0">
+              <a href="chat.html?with=${esc(u.publicUuid)}" title="Kirim Pesan E2EE" class="px-2.5 py-1.5 rounded-xl bg-surface-container hover:bg-secondary-container text-primary font-label-sm text-label-sm font-bold inline-flex items-center gap-1 transition-colors">
+                <span class="material-symbols-outlined text-[15px]">lock</span>
+                <span>Chat</span>
+              </a>
+              ${
+                subtab === "followers"
+                  ? `<button type="button" data-remove-follower="${esc(u.publicUuid)}" class="px-3 py-1.5 rounded-xl bg-surface-container-highest hover:bg-error-container text-primary hover:text-on-error-container font-label-sm text-label-sm font-bold shrink-0 transition-colors">Hapus</button>`
+                  : `<button type="button" data-action-unfollow="${esc(u.publicUuid)}" class="px-3 py-1.5 rounded-xl bg-secondary-container hover:bg-error-container text-primary hover:text-on-error-container font-label-sm text-label-sm font-bold shrink-0 transition-colors">Berhenti Ikuti</button>`
+              }
+            </div>
           </div>`
         )
         .join("");
@@ -436,11 +465,17 @@
             : `<button type="button" data-action-follow="${esc(p.publicUuid)}" class="flex-1 py-2.5 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md font-bold shadow-sm">Ikuti @${esc(p.username)}</button>`;
 
           actionRowHtml = `
-            <div class="flex items-center gap-2">
-              ${primaryBtn}
-              <button type="button" data-block-user="${esc(p.publicUuid)}" data-block-handle="${esc(p.username)}" class="px-3.5 py-2.5 rounded-xl bg-error-container/60 hover:bg-error-container text-on-error-container font-label-sm text-label-sm font-bold shrink-0 flex items-center gap-1 transition-colors" title="Blokir pengguna">
-                <span class="material-symbols-outlined text-[17px]">block</span>
-                <span>Blokir</span>
+            <div class="flex flex-col gap-2">
+              <div class="flex items-center gap-2">
+                ${primaryBtn}
+                <a href="chat.html?with=${esc(p.publicUuid)}" class="px-3.5 py-2.5 rounded-xl bg-secondary-container hover:bg-secondary-fixed text-primary font-label-md text-label-md font-bold shrink-0 inline-flex items-center gap-1.5 transition-colors">
+                  <span class="material-symbols-outlined text-[17px]">lock</span>
+                  <span>Chat E2EE</span>
+                </a>
+              </div>
+              <button type="button" data-block-user="${esc(p.publicUuid)}" data-block-handle="${esc(p.username)}" class="w-full py-2 rounded-xl bg-error-container/50 hover:bg-error-container text-on-error-container font-label-sm text-label-sm font-bold flex items-center justify-center gap-1 transition-colors" title="Blokir pengguna">
+                <span class="material-symbols-outlined text-[16px]">block</span>
+                <span>Blokir @${esc(p.username)}</span>
               </button>
             </div>`;
         }

@@ -1109,6 +1109,102 @@
       }
     },
 
+    chat: {
+      async getConfig() {
+        return apiRequest("/api/chat/config", { method: "GET" });
+      },
+      async mintToken() {
+        return apiRequest("/api/chat/token", { method: "POST" });
+      },
+      async registerDevice(payload) {
+        return apiRequest("/api/chat/devices/register", {
+          method: "POST",
+          body: JSON.stringify(payload || {})
+        });
+      },
+      async replenishPreKeys(deviceUuid, oneTimePreKeys) {
+        return apiRequest(`/api/chat/devices/${encodeURIComponent(deviceUuid)}/prekeys`, {
+          method: "POST",
+          body: JSON.stringify({ oneTimePreKeys: oneTimePreKeys || [] })
+        });
+      },
+      async listDevices() {
+        return apiRequest("/api/chat/devices", { method: "GET" });
+      },
+      async revokeDevice(deviceUuid) {
+        return apiRequest(`/api/chat/devices/${encodeURIComponent(deviceUuid)}`, {
+          method: "DELETE"
+        });
+      },
+      async getKeyBundles(targetIdentifier, claimOpk = false) {
+        const q = claimOpk ? "?claimOpk=1" : "";
+        return apiRequest(`/api/chat/keys/${encodeURIComponent(targetIdentifier)}${q}`, {
+          method: "GET"
+        });
+      },
+      async getKeyBackup() {
+        return apiRequest("/api/chat/keys/backup/me", { method: "GET" });
+      },
+      async putKeyBackup(payload) {
+        return apiRequest("/api/chat/keys/backup/me", {
+          method: "PUT",
+          body: JSON.stringify(payload || {})
+        });
+      },
+      async deleteKeyBackup() {
+        return apiRequest("/api/chat/keys/backup/me", { method: "DELETE" });
+      },
+      async listConversations() {
+        return apiRequest("/api/chat/conversations", { method: "GET" });
+      },
+      async getConversation(convUuid) {
+        return apiRequest(`/api/chat/conversations/${encodeURIComponent(convUuid)}`, {
+          method: "GET"
+        });
+      },
+      async openConversation(targetIdentifier) {
+        return apiRequest("/api/chat/conversations", {
+          method: "POST",
+          body: JSON.stringify({ targetUuid: targetIdentifier })
+        });
+      },
+      async notifyMessage(convUuid, payload = {}) {
+        return apiRequest(`/api/chat/conversations/${encodeURIComponent(convUuid)}/notify-message`, {
+          method: "POST",
+          body: JSON.stringify(payload || {})
+        });
+      },
+      async markRead(convUuid) {
+        return apiRequest(`/api/chat/conversations/${encodeURIComponent(convUuid)}/read`, {
+          method: "POST"
+        });
+      },
+      async setMute(convUuid, muted) {
+        return apiRequest(`/api/chat/conversations/${encodeURIComponent(convUuid)}/mute`, {
+          method: "PUT",
+          body: JSON.stringify({ muted: Boolean(muted) })
+        });
+      },
+      async deleteConversation(convUuid) {
+        return apiRequest(`/api/chat/conversations/${encodeURIComponent(convUuid)}`, {
+          method: "DELETE"
+        });
+      },
+      async listRequests() {
+        return apiRequest("/api/chat-requests", { method: "GET" });
+      },
+      async acceptRequest(convUuid) {
+        return apiRequest(`/api/chat-requests/${encodeURIComponent(convUuid)}/accept`, {
+          method: "POST"
+        });
+      },
+      async rejectRequest(convUuid) {
+        return apiRequest(`/api/chat-requests/${encodeURIComponent(convUuid)}/reject`, {
+          method: "POST"
+        });
+      }
+    },
+
     async changePassword(payload) {
       return apiRequest("/api/profile/password", {
         method: "PUT",
@@ -1722,6 +1818,10 @@
          <p class="mt-0.5">Pemakaian total ${summary.budgetUsagePct}% dengan sisa kuota ${formatRupiah(summary.budgetRemaining)}.</p>`;
 
     const pendingFollowCount = Math.max(0, Number(state.socialSummary?.pendingFollowRequests) || 0);
+    const unreadChatCount = Math.max(0, Number(state.socialSummary?.unreadChatCount) || 0);
+    const pendingChatReqCount = Math.max(0, Number(state.socialSummary?.pendingChatRequests) || 0);
+    const totalChatBadge = unreadChatCount + pendingChatReqCount;
+    const totalSocialHeaderBadge = pendingFollowCount + totalChatBadge;
 
     const desktopNavItems = [
       { id: "dashboard", label: "Beranda", href: "index.html", icon: "grid_view" },
@@ -1729,6 +1829,7 @@
       { id: "statistik", label: "Statistik & Analisis", href: "statistik.html", icon: "monitoring" },
       { id: "anggaran", label: "Anggaran", href: "anggaran.html", icon: "pie_chart" },
       { id: "sosial", label: "Sosial & Teman", href: "sosial.html", icon: "group", badge: pendingFollowCount },
+      { id: "chat", label: "Chat Privat (E2EE)", href: "chat.html", icon: "forum", badge: totalChatBadge },
       { id: "pengaturan", label: "Pengaturan", href: "pengaturan.html", icon: "settings" }
     ];
 
@@ -1865,15 +1966,15 @@
             <span class="material-symbols-outlined text-[18px]">post_add</span>
             <span>Tambah Catatan</span>
           </a>
-          <a href="sosial.html" id="header-social-btn" title="Sosial &amp; Teman" aria-label="Sosial &amp; Teman" class="w-10 h-10 rounded-lg ${
-            activePage === "sosial"
+          <a href="sosial.html" id="header-social-btn" title="Sosial &amp; Chat Privat" aria-label="Sosial &amp; Chat Privat" class="w-10 h-10 rounded-lg ${
+            activePage === "sosial" || activePage === "chat"
               ? "bg-primary-container text-secondary-container shadow-sm"
               : "bg-surface-container-lowest text-on-surface-variant hover:text-primary hover:bg-surface-container"
           } flex items-center justify-center transition-all relative">
-            <span class="material-symbols-outlined text-[20px] ${activePage === "sosial" ? "icon-filled" : ""}">group</span>
+            <span class="material-symbols-outlined text-[20px] ${activePage === "sosial" || activePage === "chat" ? "icon-filled" : ""}">group</span>
             ${
-              pendingFollowCount > 0
-                ? `<span id="header-social-badge" class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-secondary text-on-secondary font-label-sm text-[10px] font-bold flex items-center justify-center">${pendingFollowCount}</span>`
+              totalSocialHeaderBadge > 0
+                ? `<span id="header-social-badge" class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-secondary text-on-secondary font-label-sm text-[10px] font-bold flex items-center justify-center">${totalSocialHeaderBadge}</span>`
                 : ""
             }
           </a>
