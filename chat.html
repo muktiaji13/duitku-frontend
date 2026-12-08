@@ -81,16 +81,41 @@
 
             <!-- SUB-TAB 1: ACTIVE INBOX + QUICK START BY USERNAME -->
             <div id="panel-chat-inbox" class="flex-1 flex flex-col gap-2.5 min-h-0">
-              <form id="chat-start-user-form" class="flex items-center gap-1.5 shrink-0" novalidate>
-                <div class="relative flex-1 min-w-0">
-                  <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]">alternate_email</span>
-                  <input id="chat-start-username-input" type="text" autocomplete="off" placeholder="Mulai chat @username..." class="w-full bg-surface-container-low text-on-surface font-body-sm text-body-sm pl-9 pr-3 py-2.5 rounded-xl outline-none focus:ring-2 focus:ring-secondary-container" />
+              <form id="chat-start-user-form" class="flex flex-col gap-2 shrink-0" novalidate>
+                <div class="flex items-center gap-1.5">
+                  <div class="relative flex-1 min-w-0">
+                    <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]">alternate_email</span>
+                    <input id="chat-start-username-input" type="text" autocomplete="off" placeholder="Mulai chat @username..." class="w-full bg-surface-container-low text-on-surface font-body-sm text-body-sm pl-9 pr-3 py-2.5 rounded-xl outline-none focus:ring-2 focus:ring-secondary-container" />
+                  </div>
+                  <button id="btn-start-chat-submit" type="submit" class="px-3 py-2.5 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-label-sm text-label-sm font-bold shrink-0 inline-flex items-center gap-1 transition-colors">
+                    <span class="material-symbols-outlined text-[16px]">add_comment</span>
+                    <span>Buka</span>
+                  </button>
                 </div>
-                <button id="btn-start-chat-submit" type="submit" class="px-3 py-2.5 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-label-sm text-label-sm font-bold shrink-0 inline-flex items-center gap-1 transition-colors">
-                  <span class="material-symbols-outlined text-[16px]">add_comment</span>
-                  <span>Buka</span>
-                </button>
+
+                <!-- Verified Staff Only: Audited Official Contact Mode -->
+                <div id="staff-official-contact-box" class="hidden rounded-xl bg-surface-container-low p-2.5 flex-col gap-2 border border-secondary/25">
+                  <label class="flex items-center justify-between gap-2 cursor-pointer select-none">
+                    <span class="font-label-sm text-[11px] text-primary font-bold inline-flex items-center gap-1">
+                      <span class="material-symbols-outlined text-[15px] text-secondary">verified</span>
+                      <span>Kontak Resmi Staf Ter-audit</span>
+                    </span>
+                    <input id="toggle-official-contact" type="checkbox" class="w-4 h-4 accent-[#163d32] rounded cursor-pointer" />
+                  </label>
+                  <div id="official-contact-fields" class="hidden flex-col gap-1.5">
+                    <select id="select-official-category" class="w-full bg-surface-container-lowest text-primary font-label-sm text-label-sm font-semibold px-2.5 py-1.5 rounded-lg outline-none">
+                      <option value="MODERATION_FOLLOWUP">Tindak Lanjut Moderasi</option>
+                      <option value="REPORT_CLARIFICATION">Klarifikasi Laporan</option>
+                      <option value="SECURITY_NOTICE">Pemberitahuan Keamanan Akun</option>
+                      <option value="ACCOUNT_ASSISTANCE">Bantuan Resmi Pengguna</option>
+                    </select>
+                    <input id="input-official-reason" type="text" maxlength="300" placeholder="Alasan kontak resmi (min. 12 karakter, dicatat di audit log)..." class="w-full bg-surface-container-lowest text-on-surface font-body-sm text-[12px] px-2.5 py-1.5 rounded-lg outline-none focus:ring-1 focus:ring-secondary" />
+                  </div>
+                </div>
               </form>
+
+              <!-- Verified Staff Active Contact Restrictions & Appeal Notice -->
+              <div id="staff-restrictions-banner" class="hidden rounded-xl bg-[#fef3c7] text-[#92400e] p-2.5 flex-col gap-1.5 shrink-0"></div>
 
               <div id="chat-conversations-list" class="flex-1 overflow-y-auto flex flex-col gap-2 pr-0.5">
                 <div class="py-10 text-center text-on-surface-variant font-body-sm">Memuat percakapan...</div>
@@ -189,18 +214,21 @@
                 </div>
 
                 <!-- Header Action Controls -->
-                <div class="flex items-center gap-1 shrink-0">
-                  <button id="btn-open-safety-number" type="button" title="Verifikasi Kode Keamanan E2EE (60 Digit)" aria-label="Verifikasi Kode Keamanan" class="w-8 h-8 rounded-lg bg-secondary-container/60 hover:bg-secondary-container text-primary flex items-center justify-center transition-colors">
-                    <span class="material-symbols-outlined text-[18px]">verified_user</span>
+                <div class="flex items-center gap-0.5 sm:gap-1 shrink-0">
+                  <button id="btn-open-safety-number" type="button" title="Verifikasi Kode Keamanan E2EE (60 Digit)" aria-label="Verifikasi Kode Keamanan" class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-secondary-container/60 hover:bg-secondary-container text-primary flex items-center justify-center transition-colors">
+                    <span class="material-symbols-outlined text-[16px] sm:text-[18px]">verified_user</span>
                   </button>
-                  <button id="btn-toggle-mute-chat" type="button" title="Bisukan Notifikasi" aria-label="Bisukan Notifikasi" class="w-8 h-8 rounded-lg hover:bg-surface-container text-on-surface-variant hover:text-primary flex items-center justify-center transition-colors">
-                    <span id="icon-mute-chat" class="material-symbols-outlined text-[18px]">notifications</span>
+                  <button id="btn-toggle-mute-chat" type="button" title="Bisukan Notifikasi" aria-label="Bisukan Notifikasi" class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg hover:bg-surface-container text-on-surface-variant hover:text-primary flex items-center justify-center transition-colors">
+                    <span id="icon-mute-chat" class="material-symbols-outlined text-[16px] sm:text-[18px]">notifications</span>
                   </button>
-                  <button id="btn-delete-chat-view" type="button" title="Hapus dari Tampilan Kotak Masuk" aria-label="Hapus Percakapan" class="w-8 h-8 rounded-lg hover:bg-surface-container text-on-surface-variant hover:text-error flex items-center justify-center transition-colors">
-                    <span class="material-symbols-outlined text-[18px]">delete</span>
+                  <button id="btn-delete-chat-view" type="button" title="Hapus dari Tampilan Kotak Masuk" aria-label="Hapus Percakapan" class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg hover:bg-surface-container text-on-surface-variant hover:text-error flex items-center justify-center transition-colors">
+                    <span class="material-symbols-outlined text-[16px] sm:text-[18px]">delete</span>
                   </button>
-                  <button id="btn-block-chat-peer" type="button" title="Blokir Pengguna" aria-label="Blokir Pengguna" class="w-8 h-8 rounded-lg hover:bg-error-container text-on-surface-variant hover:text-on-error-container flex items-center justify-center transition-colors">
-                    <span class="material-symbols-outlined text-[18px]">block</span>
+                  <button id="btn-report-chat-thread" type="button" title="Laporkan Percakapan atau Penyalahgunaan" aria-label="Laporkan Percakapan" class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg hover:bg-error-container/50 text-on-surface-variant hover:text-error flex items-center justify-center transition-colors">
+                    <span class="material-symbols-outlined text-[16px] sm:text-[18px]">flag</span>
+                  </button>
+                  <button id="btn-block-chat-peer" type="button" title="Blokir Pengguna" aria-label="Blokir Pengguna" class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg hover:bg-error-container text-on-surface-variant hover:text-on-error-container flex items-center justify-center transition-colors">
+                    <span class="material-symbols-outlined text-[16px] sm:text-[18px]">block</span>
                   </button>
                 </div>
               </div>
@@ -214,6 +242,25 @@
                 <button id="btn-load-older-messages" type="button" class="hidden font-label-sm text-[11px] text-secondary font-bold hover:underline shrink-0">
                   Muat Pesan Lama
                 </button>
+              </div>
+
+              <!-- Verified Staff Official Contact Transparency Banner -->
+              <div id="chat-official-contact-banner" class="hidden px-3.5 py-2.5 bg-secondary-container/45 text-primary border-b border-secondary/25 flex-col gap-1.5 shrink-0">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="inline-flex items-center gap-1.5 font-label-sm text-label-sm font-bold text-primary">
+                    <span class="material-symbols-outlined text-[16px] text-secondary icon-filled">verified</span>
+                    <span id="official-banner-title">Kontak Resmi Staf Terverifikasi</span>
+                  </div>
+                  <div id="official-banner-recipient-actions" class="flex items-center gap-1.5">
+                    <button id="btn-report-official-misconduct" type="button" class="px-2.5 py-1 rounded-lg bg-surface-container-lowest hover:bg-error-container/60 text-primary hover:text-on-error-container font-label-sm text-[11px] font-bold transition-colors">
+                      Laporkan Staf
+                    </button>
+                    <button id="btn-block-official-staff" type="button" class="px-2.5 py-1 rounded-lg bg-error-container/70 hover:bg-error-container text-on-error-container font-label-sm text-[11px] font-bold transition-colors">
+                      Blokir Staf
+                    </button>
+                  </div>
+                </div>
+                <p id="official-banner-reason" class="font-body-sm text-[12px] text-on-surface leading-snug"></p>
               </div>
 
               <!-- Stranger Request Status / Accept-Reject Bar -->
@@ -277,6 +324,70 @@
           Tutup
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- E2EE-Compatible Abuse & Admin Misconduct Report Modal (Explicit Evidence Consent) -->
+  <div id="modal-chat-report" data-modal class="fixed inset-0 z-[80] bg-primary/50 backdrop-blur-sm hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-surface-container-lowest rounded-t-2xl sm:rounded-2xl max-w-lg w-full p-space-lg shadow-2xl flex flex-col gap-3 max-h-[90vh] overflow-y-auto animate-modal-in">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-1.5 text-primary">
+          <span class="material-symbols-outlined text-[20px] text-error">flag</span>
+          <span id="chat-report-modal-title" class="font-label-md text-label-md font-bold uppercase tracking-wider">Laporkan Percakapan E2EE</span>
+        </div>
+        <button type="button" data-close-chat-report class="w-8 h-8 rounded-lg flex items-center justify-center text-outline hover:text-primary hover:bg-surface-container">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </div>
+
+      <div class="rounded-xl bg-surface-container-low p-3 flex items-start gap-2">
+        <span class="material-symbols-outlined text-[18px] text-secondary shrink-0 mt-0.5">shield_lock</span>
+        <p id="chat-report-privacy-notice" class="font-body-sm text-[12px] text-on-surface-variant leading-relaxed">
+          Karena chat dienkripsi End-to-End, tim moderasi tidak memiliki akses ke isi percakapan Anda kecuali Anda secara eksplisit mencentang lampiran bukti pesan di bawah ini.
+        </p>
+      </div>
+
+      <form id="chat-report-form" class="flex flex-col gap-3" novalidate>
+        <div class="flex flex-col">
+          <label for="chat-report-category" class="font-label-sm text-label-sm text-primary font-bold mb-1">Kategori Pelaporan</label>
+          <select id="chat-report-category" class="w-full bg-surface-container-low text-primary font-label-md text-label-md font-semibold px-3 py-2.5 rounded-xl outline-none focus:ring-2 focus:ring-secondary-container"></select>
+        </div>
+
+        <div id="chat-report-evidence-section" class="hidden rounded-xl border border-outline-variant/30 bg-surface-container-low/60 p-3 flex-col gap-2">
+          <label class="flex items-start gap-2.5 cursor-pointer select-none">
+            <input id="toggle-attach-msg-evidence" type="checkbox" class="mt-0.5 w-4 h-4 accent-[#163d32] rounded cursor-pointer shrink-0" />
+            <div class="min-w-0 flex-1">
+              <span class="font-label-sm text-label-sm text-primary font-bold block">Lampirkan Pesan Terpilih Sebagai Bukti Terdekripsi</span>
+              <span class="font-body-sm text-[11px] text-on-surface-variant block">Menyertakan teks pesan di bawah beserta tanda tangan ECDSA P-256 pengirim agar keasliannya terverifikasi.</span>
+            </div>
+          </label>
+
+          <div id="report-selected-msg-preview" class="rounded-lg bg-surface-container-lowest p-2.5 font-body-sm text-[12px] text-on-surface border border-outline-variant/20 line-clamp-3"></div>
+
+          <label id="wrap-attach-ctx-evidence" class="flex items-center gap-2 cursor-pointer select-none pt-1">
+            <input id="toggle-attach-ctx-evidence" type="checkbox" class="w-4 h-4 accent-[#163d32] rounded cursor-pointer shrink-0" />
+            <span class="font-body-sm text-[12px] text-on-surface">Sertakan juga maks. 3 pesan sekitar sebagai konteks</span>
+          </label>
+        </div>
+
+        <div class="flex flex-col">
+          <label for="chat-report-description" class="font-label-sm text-label-sm text-primary font-bold mb-1">Keterangan Tambahan</label>
+          <textarea id="chat-report-description" rows="3" maxlength="1000" placeholder="Jelaskan kronologi singkat pelaporan (min. 5 karakter)..." class="w-full bg-surface-container-low px-3 py-2.5 rounded-xl font-body-sm text-body-sm text-on-surface outline-none focus:ring-2 focus:ring-secondary-container resize-none"></textarea>
+        </div>
+
+        <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-surface-container-low cursor-pointer select-none">
+          <input id="chat-report-also-block" type="checkbox" checked class="w-4 h-4 accent-[#163d32] rounded cursor-pointer shrink-0" />
+          <span class="font-body-sm text-[12px] text-on-surface font-medium">Sekaligus blokir akun ini &amp; kunci pengiriman pesan E2EE</span>
+        </label>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button type="button" data-close-chat-report class="px-4 py-2.5 rounded-xl bg-surface-container text-primary font-label-sm text-label-sm font-bold">Batal</button>
+          <button id="btn-submit-chat-report" type="submit" class="px-4 py-2.5 rounded-xl bg-error text-on-error font-label-sm text-label-sm font-bold inline-flex items-center gap-1.5 shadow-sm">
+            <span class="material-symbols-outlined text-[16px]">send</span>
+            <span>Kirim Laporan</span>
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 

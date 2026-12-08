@@ -473,10 +473,16 @@
                   <span>Chat E2EE</span>
                 </a>
               </div>
-              <button type="button" data-block-user="${esc(p.publicUuid)}" data-block-handle="${esc(p.username)}" class="w-full py-2 rounded-xl bg-error-container/50 hover:bg-error-container text-on-error-container font-label-sm text-label-sm font-bold flex items-center justify-center gap-1 transition-colors" title="Blokir pengguna">
-                <span class="material-symbols-outlined text-[16px]">block</span>
-                <span>Blokir @${esc(p.username)}</span>
-              </button>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" data-report-user="${esc(p.publicUuid)}" data-report-handle="${esc(p.username)}" data-report-staff="${p.verifiedRole ? "1" : "0"}" class="py-2 rounded-xl bg-surface-container-high hover:bg-error-container/50 text-primary hover:text-on-error-container font-label-sm text-label-sm font-bold flex items-center justify-center gap-1 transition-colors">
+                  <span class="material-symbols-outlined text-[16px]">flag</span>
+                  <span>Laporkan</span>
+                </button>
+                <button type="button" data-block-user="${esc(p.publicUuid)}" data-block-handle="${esc(p.username)}" class="py-2 rounded-xl bg-error-container/50 hover:bg-error-container text-on-error-container font-label-sm text-label-sm font-bold flex items-center justify-center gap-1 transition-colors" title="Blokir pengguna">
+                  <span class="material-symbols-outlined text-[16px]">block</span>
+                  <span>Blokir</span>
+                </button>
+              </div>
             </div>`;
         }
       }
@@ -767,6 +773,15 @@
         return;
       }
 
+      const reportBtn = e.target.closest("[data-report-user]");
+      if (reportBtn) {
+        const uuid = reportBtn.getAttribute("data-report-user");
+        const handle = reportBtn.getAttribute("data-report-handle") || "pengguna";
+        const isStaff = reportBtn.getAttribute("data-report-staff") === "1";
+        openSocialReportModal({ targetUuid: uuid, handle, isStaff });
+        return;
+      }
+
       const blockBtn = e.target.closest("[data-block-user]");
       if (blockBtn) {
         const uuid = blockBtn.getAttribute("data-block-user");
@@ -807,6 +822,90 @@
     const profModal = document.getElementById("modal-social-profile");
     profModal?.addEventListener("click", (e) => {
       if (e.target === profModal) closeProfileModal();
+    });
+
+    const reportModal = document.getElementById("modal-social-report");
+    function closeSocialReportModal() {
+      if (reportModal) {
+        reportModal.classList.add("hidden");
+        reportModal.classList.remove("flex");
+      }
+    }
+
+    window.openSocialReportModal = function openSocialReportModal({ targetUuid, handle, isStaff }) {
+      if (!reportModal) return;
+      document.getElementById("social-report-target-uuid").value = targetUuid;
+      document.getElementById("social-report-target-type").value = isStaff
+        ? "ADMIN_MISCONDUCT"
+        : "PROFILE";
+      document.getElementById("social-report-modal-title").textContent = isStaff
+        ? `Laporkan Staf @${handle}`
+        : `Laporkan @${handle}`;
+      document.getElementById("social-report-modal-desc").textContent = isStaff
+        ? "Laporan penyalahgunaan wewenang staf diisolasi secara ketat — staf yang dilaporkan tidak dapat melihat atau mengubah laporan ini."
+        : "Laporan profil disimpan secara rahasia untuk ditinjau tim moderasi.";
+      const catSel = document.getElementById("social-report-category");
+      if (catSel) {
+        catSel.innerHTML = isStaff
+          ? `<option value="UNWANTED_ADMIN_CONTACT">Kontak Staf Tidak Diinginkan</option>
+             <option value="ABUSE_OF_PRIVILEGES">Penyalahgunaan Wewenang</option>
+             <option value="HARASSMENT">Pelecehan / Intimidasi</option>
+             <option value="PRIVACY_VIOLATION">Pelanggaran Privasi</option>
+             <option value="IMPERSONATION">Peniruan Identitas</option>
+             <option value="OTHER_MISCONDUCT">Pelanggaran Staf Lainnya</option>`
+          : `<option value="IMPERSONATION">Peniruan Identitas</option>
+             <option value="HARASSMENT">Pelecehan / Perundungan</option>
+             <option value="SPAM">Spam / Promosi Mengganggu</option>
+             <option value="SCAM_FRAUD">Penipuan</option>
+             <option value="INAPPROPRIATE_CONTENT">Bio / Foto Tidak Pantas</option>
+             <option value="PRIVACY_VIOLATION">Pelanggaran Privasi</option>
+             <option value="OTHER">Lainnya</option>`;
+      }
+      document.getElementById("social-report-description").value = "";
+      document.getElementById("social-report-also-block").checked = true;
+      reportModal.classList.remove("hidden");
+      reportModal.classList.add("flex");
+    };
+
+    document.querySelectorAll("[data-close-report-modal]").forEach((btn) => {
+      btn.addEventListener("click", closeSocialReportModal);
+    });
+    reportModal?.addEventListener("click", (e) => {
+      if (e.target === reportModal) closeSocialReportModal();
+    });
+
+    document.getElementById("social-report-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const targetUuid = document.getElementById("social-report-target-uuid").value;
+      const targetType = document.getElementById("social-report-target-type").value;
+      const category = document.getElementById("social-report-category").value;
+      const description = document.getElementById("social-report-description").value.trim();
+      const blockTarget = document.getElementById("social-report-also-block").checked;
+      const submitBtn = document.getElementById("btn-submit-social-report");
+
+      if (description.length < 5) {
+        DuitKu.showToast("Jelaskan kronologi singkat minimal 5 karakter.", "warning");
+        return;
+      }
+
+      DuitKu.form.setButtonLoading(submitBtn, true, "Mengirim...");
+      try {
+        const res = await DuitKu.api.reports.submit({
+          targetUuid,
+          targetType,
+          category,
+          description,
+          blockTarget
+        });
+        closeSocialReportModal();
+        closeProfileModal();
+        DuitKu.showToast(res.message || "Laporan berhasil dikirim.", "success");
+        await refreshAllSocialViews();
+      } catch (err) {
+        DuitKu.showToast(err.message || "Gagal mengirim laporan.", "error");
+      } finally {
+        DuitKu.form.setButtonLoading(submitBtn, false);
+      }
     });
 
     refreshAllSocialViews();

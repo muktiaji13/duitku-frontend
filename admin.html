@@ -41,6 +41,13 @@
           <span class="material-symbols-outlined text-[20px]">group</span>
           <span class="font-body-md text-body-md">Data User (Aman)</span>
         </a>
+        <a href="#sec-moderation" data-admin-nav class="flex items-center justify-between gap-space-sm px-3.5 py-2.5 rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all">
+          <span class="flex items-center gap-space-sm">
+            <span class="material-symbols-outlined text-[20px]">gavel</span>
+            <span class="font-body-md text-body-md">Moderasi &amp; Audit</span>
+          </span>
+          <span id="nav-open-reports-badge" class="hidden min-w-[20px] h-5 px-1.5 rounded-full bg-error text-on-error font-label-sm text-[11px] font-bold items-center justify-center">0</span>
+        </a>
         <a href="#sec-admins" data-admin-nav class="flex items-center gap-space-sm px-3.5 py-2.5 rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all">
           <span class="material-symbols-outlined text-[20px]">shield_person</span>
           <span class="font-body-md text-body-md">Kelola Akun Admin</span>
@@ -105,6 +112,7 @@
         <a href="#sec-overview" class="shrink-0 px-3 py-1.5 rounded-full bg-primary-container text-on-primary font-label-sm text-label-sm font-semibold">Sistem</a>
         <a href="#sec-testing" class="shrink-0 px-3 py-1.5 rounded-full bg-surface-container-lowest text-primary font-label-sm text-label-sm font-semibold">Testing Lab</a>
         <a href="#sec-users" class="shrink-0 px-3 py-1.5 rounded-full bg-surface-container-lowest text-primary font-label-sm text-label-sm font-semibold">Data User</a>
+        <a href="#sec-moderation" class="shrink-0 px-3 py-1.5 rounded-full bg-surface-container-lowest text-primary font-label-sm text-label-sm font-semibold">Moderasi E2EE</a>
         <a href="#sec-admins" class="shrink-0 px-3 py-1.5 rounded-full bg-surface-container-lowest text-primary font-label-sm text-label-sm font-semibold">Akun Admin</a>
       </div>
 
@@ -471,6 +479,93 @@
         <div id="admin-users-mobile" class="md:hidden flex flex-col gap-2.5"></div>
       </section>
 
+      <!-- PHASE 3: E2EE-COMPATIBLE MODERATION, STAFF RESTRICTIONS, & OFFICIAL CONTACT AUDIT -->
+      <section id="sec-moderation" class="scroll-mt-20 flex flex-col gap-space-lg">
+        <div class="bg-surface-container-lowest rounded-2xl p-space-md lg:p-space-lg shadow-sm flex flex-col gap-space-md">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="font-headline-sm text-headline-sm text-primary font-bold">Kotak Masuk Laporan &amp; Bukti E2EE</h2>
+                <span class="px-2.5 py-0.5 rounded-full bg-secondary-container text-primary font-label-sm text-[11px] font-bold">Isolasi Anti-Konflik Kepentingan</span>
+              </div>
+              <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+                Hanya menampilkan bukti pesan yang disetujui eksplisit oleh pelapor beserta verifikasi tanda tangan ECDSA P-256. Staf tidak dapat melihat laporan terhadap dirinya sendiri.
+              </p>
+            </div>
+            <select id="admin-report-status-filter" class="self-start sm:self-auto bg-surface-container-low text-primary font-label-sm text-label-sm font-bold px-3 py-2 rounded-xl outline-none">
+              <option value="">Semua Status</option>
+              <option value="OPEN">OPEN (Belum Ditinjau)</option>
+              <option value="IN_REVIEW">IN_REVIEW (Sedang Ditinjau)</option>
+              <option value="RESOLVED_ACTIONED">RESOLVED (Ditindak)</option>
+              <option value="DISMISSED">DISMISSED (Ditutup)</option>
+            </select>
+          </div>
+
+          <div id="moderation-reports-list" class="flex flex-col gap-2.5">
+            <p class="font-body-sm text-on-surface-variant py-4 text-center">Memuat laporan moderasi...</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
+          <!-- Admin-to-Admin Contact Restrictions -->
+          <div class="lg:col-span-6 bg-surface-container-lowest rounded-2xl p-space-md lg:p-space-lg shadow-sm flex flex-col gap-space-md">
+            <div>
+              <h3 class="font-headline-sm text-headline-sm text-primary font-bold">Pembatasan Kontak Staf</h3>
+              <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+                Batasi kemampuan staf terverifikasi menghubungi pengguna tertentu atau bekukan seluruh kontak resmi staf tersebut.
+              </p>
+            </div>
+
+            <form id="create-restriction-form" class="bg-surface-container-low rounded-xl p-3.5 flex flex-col gap-2.5" novalidate>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div class="flex flex-col">
+                  <label for="restr-staff-select" class="font-label-sm text-[11px] text-primary font-bold mb-1">Staf yang Dibatasi</label>
+                  <select id="restr-staff-select" class="bg-surface-container-lowest text-primary font-label-sm text-label-sm font-semibold px-2.5 py-2 rounded-lg outline-none"></select>
+                </div>
+                <div class="flex flex-col">
+                  <label for="restr-target-select" class="font-label-sm text-[11px] text-primary font-bold mb-1">Cakupan Perlindungan</label>
+                  <select id="restr-target-select" class="bg-surface-container-lowest text-primary font-label-sm text-label-sm font-semibold px-2.5 py-2 rounded-lg outline-none">
+                    <option value="">Seluruh Kontak Resmi (Global)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div class="sm:col-span-2 flex flex-col">
+                  <label for="restr-reason-input" class="font-label-sm text-[11px] text-primary font-bold mb-1">Alasan Pembatasan</label>
+                  <input id="restr-reason-input" type="text" maxlength="320" placeholder="Contoh: Investigasi laporan kontak tidak diinginkan..." class="bg-surface-container-lowest px-2.5 py-2 rounded-lg font-body-sm text-body-sm text-on-surface outline-none" />
+                </div>
+                <div class="flex flex-col">
+                  <label for="restr-duration-hours" class="font-label-sm text-[11px] text-primary font-bold mb-1">Durasi (Jam)</label>
+                  <input id="restr-duration-hours" type="number" min="1" max="8760" placeholder="Kosong = Permanen" class="bg-surface-container-lowest px-2.5 py-2 rounded-lg font-body-sm text-body-sm text-on-surface outline-none" />
+                </div>
+              </div>
+
+              <button id="btn-create-restriction" type="submit" class="py-2 px-3.5 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-label-sm text-label-sm font-bold self-end inline-flex items-center gap-1.5 transition-colors">
+                <span class="material-symbols-outlined text-[16px]">gpp_bad</span>
+                <span>Aktifkan Pembatasan</span>
+              </button>
+            </form>
+
+            <div id="moderation-restrictions-list" class="flex flex-col gap-2 max-h-80 overflow-y-auto"></div>
+          </div>
+
+          <!-- Official Staff Contact Audit Log -->
+          <div class="lg:col-span-6 bg-surface-container-lowest rounded-2xl p-space-md lg:p-space-lg shadow-sm flex flex-col gap-space-md">
+            <div>
+              <h3 class="font-headline-sm text-headline-sm text-primary font-bold">Log Audit Kontak Resmi Staf</h3>
+              <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+                Jejak permanen (append-only) seluruh pembukaan kontak resmi staf, penolakan blokir pengguna, dan override darurat.
+              </p>
+            </div>
+
+            <div id="moderation-contact-audit-list" class="flex flex-col gap-2 max-h-[420px] overflow-y-auto">
+              <p class="font-body-sm text-on-surface-variant py-4 text-center">Memuat log audit kontak...</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- ADMIN ACCOUNTS MANAGEMENT (`admins` table) -->
       <section id="sec-admins" class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
         <!-- Existing Admins List -->
@@ -515,9 +610,19 @@
               <input id="new-admin-email" data-field-box type="email" placeholder="rekan@mukutist.my.id" class="w-full bg-surface-container-low px-3.5 py-2.5 rounded-xl font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary-container" />
             </div>
 
-            <div class="flex flex-col" data-field-group>
-              <label class="font-label-md text-label-md text-primary font-semibold mb-1" for="new-admin-role">Label Peran</label>
-              <input id="new-admin-role" data-field-box type="text" value="Administrator" placeholder="Administrator / QA Tester" class="w-full bg-surface-container-low px-3.5 py-2.5 rounded-xl font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary-container" />
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div class="flex flex-col" data-field-group>
+                <label class="font-label-md text-label-md text-primary font-semibold mb-1" for="new-admin-role">Label Peran</label>
+                <input id="new-admin-role" data-field-box type="text" value="Administrator" placeholder="Administrator / Moderator" class="w-full bg-surface-container-low px-3.5 py-2.5 rounded-xl font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary-container" />
+              </div>
+              <div class="flex flex-col" data-field-group>
+                <label class="font-label-md text-label-md text-primary font-semibold mb-1" for="new-admin-authority">Tingkat Wewenang</label>
+                <select id="new-admin-authority" class="w-full bg-surface-container-low px-3.5 py-2.5 rounded-xl font-body-md text-body-md text-primary font-semibold focus:outline-none focus:ring-2 focus:ring-secondary-container">
+                  <option value="ADMIN">ADMIN</option>
+                  <option value="MODERATOR">MODERATOR</option>
+                  <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+                </select>
+              </div>
             </div>
 
             <div class="flex flex-col" data-field-group>
@@ -533,6 +638,23 @@
         </div>
       </section>
     </main>
+  </div>
+
+  <!-- Report Detail & E2EE Consented Evidence Inspection Modal -->
+  <div id="modal-admin-report-detail" class="fixed inset-0 z-[80] bg-primary/50 backdrop-blur-sm hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-surface-container-lowest rounded-t-2xl sm:rounded-2xl max-w-2xl w-full p-space-lg shadow-2xl flex flex-col gap-3.5 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-1.5 text-primary">
+          <span class="material-symbols-outlined text-[20px] text-secondary">gavel</span>
+          <span class="font-label-md text-label-md font-bold uppercase tracking-wider">Detail Laporan &amp; Bukti E2EE</span>
+        </div>
+        <button type="button" data-close-admin-report-modal class="w-8 h-8 rounded-lg flex items-center justify-center text-outline hover:text-primary hover:bg-surface-container">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </div>
+
+      <div id="admin-report-detail-body" class="flex flex-col gap-3"></div>
+    </div>
   </div>
 
   <script src="assets/js/config.js"></script>

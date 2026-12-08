@@ -21,6 +21,14 @@
   let typingClearTimer = null;
   let lastTypingSentAt = 0;
   let currentSafetyNumber = "";
+  let reportSelectedMsgId = null;
+
+  const OFFICIAL_CATEGORY_LABELS = {
+    MODERATION_FOLLOWUP: "Tindak Lanjut Moderasi",
+    SECURITY_NOTICE: "Pemberitahuan Keamanan Akun",
+    REPORT_CLARIFICATION: "Klarifikasi Laporan",
+    ACCOUNT_ASSISTANCE: "Bantuan Resmi Pengguna"
+  };
 
   // Supabase client & active room subscription state
   let sbTransport = null;
@@ -526,6 +534,34 @@
       muteIcon.textContent = activeConv.isMuted ? "notifications_off" : "notifications";
     }
 
+    // Verified Staff Official Contact Transparency Banner
+    const officialBanner = document.getElementById("chat-official-contact-banner");
+    const officialTitle = document.getElementById("official-banner-title");
+    const officialReason = document.getElementById("official-banner-reason");
+    const officialActions = document.getElementById("official-banner-recipient-actions");
+    if (officialBanner) {
+      if (activeConv.adminContact && activeConv.adminContact.isOfficial) {
+        const ac = activeConv.adminContact;
+        const catLabel = OFFICIAL_CATEGORY_LABELS[ac.category] || ac.category;
+        officialBanner.classList.remove("hidden");
+        officialBanner.classList.add("flex");
+        if (officialTitle) {
+          officialTitle.textContent = ac.isEmergencyOverride
+            ? `Kontak Investigasi Darurat Ter-audit (${catLabel})`
+            : `Kontak Resmi Staf Terverifikasi • ${catLabel}`;
+        }
+        if (officialReason) {
+          officialReason.textContent = `Alasan kontak tercatat: "${ac.reason}"`;
+        }
+        if (officialActions) {
+          officialActions.classList.toggle("hidden", Boolean(ac.initiatedByStaffMe));
+        }
+      } else {
+        officialBanner.classList.add("hidden");
+        officialBanner.classList.remove("flex");
+      }
+    }
+
     // Request banner & composer availability
     const reqBanner = document.getElementById("chat-request-banner");
     const reqText = document.getElementById("chat-request-banner-text");
@@ -633,9 +669,16 @@
                 : "bg-surface-container-lowest text-on-surface border border-outline-variant/20 rounded-bl-md"
             }">
               ${bodyHtml}
-              <div class="flex items-center justify-end gap-1 mt-1 ${
+              <div class="flex items-center justify-end gap-1.5 mt-1 ${
                 isMine ? "text-on-primary/75" : "text-outline"
               }">
+                ${
+                  !isMine
+                    ? `<button type="button" data-report-msg-id="${esc(
+                        m.id
+                      )}" title="Laporkan pesan ini dengan bukti E2EE" class="inline-flex items-center gap-0.5 text-[10px] hover:text-error transition-colors mr-1"><span class="material-symbols-outlined text-[12px]">flag</span><span>Laporkan</span></button>`
+                    : ""
+                }
                 <span class="material-symbols-outlined text-[11px]" title="Terverifikasi ECDSA P-256">lock</span>
                 <span class="font-label-sm text-[10px]">${esc(timeStr)}</span>
                 ${receiptHtml}
@@ -827,11 +870,11 @@
     }
   }
 
-  async function openConversationWithTarget(targetIdentifier) {
+  async function openConversationWithTarget(targetIdentifier, openOptions = {}) {
     const clean = String(targetIdentifier || "").trim().replace(/^@+/, "");
     if (!clean) return;
     try {
-      const res = await DuitKu.api.chat.openConversation(clean);
+      const res = await DuitKu.api.chat.openConversation(clean, openOptions);
       const conv = res.conversation;
       await refreshAllLists();
       if (conv.state === "PENDING_REQUEST") {
@@ -1060,8 +1103,38 @@
       const input = document.getElementById("chat-start-username-input");
       const val = String(input?.value || "").trim();
       if (!val) return;
-      await openConversationWithTarget(val);
+
+      const officialToggle = document.getElementById("toggle-official-contact");
+      const isOfficial = Boolean(officialToggle && officialToggle.checked);
+      const openOpts = {};
+      if (isOfficial) {
+        const cat = document.getElementById("select-official-category")?.value || "MODERATION_FOLLOWUP";
+        const reason = String(document.getElementById("input-official-reason")?.value || "").trim();
+        if (reason.length < 12) {
+          DuitKu.showToast("Alasan kontak resmi wajib minimal 12 karakter untuk audit.", "warning");
+          return;
+        }
+        openOpts.officialContact = true;
+        openOpts.contactCategory = cat;
+        openOpts.contactReason = reason;
+      }
+
+      await openConversationWithTarget(val, openOpts);
       if (input) input.value = "";
+      const reasonInput = document.getElementById("input-official-reason");
+      if (reasonInput) reasonInput.value = "";
+    });
+
+    document.getElementById("toggle-official-contact")?.addEventListener("change", (e) => {
+      const fields = document.getElementById("official-contact-fields");
+      if (!fields) return;
+      if (e.target.checked) {
+        fields.classList.remove("hidden");
+        fields.classList.add("flex");
+      } else {
+        fields.classList.add("hidden");
+        fields.classList.remove("flex");
+      }
     });
 
     document.getElementById("chat-composer-form")?.addEventListener("submit", handleSendMessage);
@@ -1315,6 +1388,269 @@
       }
     });
 
+    // Phase 3: E2EE-Compatible Report Modal & Official Staff Controls
+    const chatReportModal = document.getElementById("modal-chat-report");
+    function closeChatReportModal() {
+      if (chatReportModal) {
+        chatReportModal.classList.add("hidden");
+        chatReportModal.classList.remove("flex");
+      }
+      reportSelectedMsgId = null;
+    }
+
+    function serializeRenderedMsgForEvidence(msgObj) {
+      if (!msgObj || !msgObj.raw) return null;
+      const raw = msgObj.raw;
+      const envs =
+        typeof raw.device_envelopes === "string"
+          ? JSON.parse(raw.device_envelopes)
+          : raw.device_envelopes || raw.deviceEnvelopes || {};
+      const envelopeTranscript =
+        DuitKuE2EE.canonicalizeEnvelopesForSignature
+          ? DuitKuE2EE.canonicalizeEnvelopesForSignature(envs)
+          : "";
+      return {
+        messageId: msgObj.id,
+        senderUuid: msgObj.senderUuid,
+        senderDeviceId: String(raw.sender_device_id || raw.senderDeviceId || "").toLowerCase(),
+        createdAt: msgObj.createdAt,
+        plaintext:
+          msgObj.decrypted && msgObj.decrypted.ok && msgObj.decrypted.payload
+            ? String(msgObj.decrypted.payload.text || "")
+            : "",
+        aad: String(raw.aad || ""),
+        ciphertext: String(raw.ciphertext || ""),
+        envelopeTranscript,
+        senderSignature: String(raw.sender_signature || raw.senderSignature || "")
+      };
+    }
+
+    function openChatReportModal(preselectedMsgId = null, forceAdminMisconduct = false) {
+      if (!activeConv || !chatReportModal) return;
+      reportSelectedMsgId = preselectedMsgId;
+      const peerIsStaff = Boolean(activeConv.peer.verifiedRole) || forceAdminMisconduct;
+
+      document.getElementById("chat-report-modal-title").textContent = peerIsStaff
+        ? `Laporkan Staf @${activeConv.peer.username}`
+        : `Laporkan @${activeConv.peer.username}`;
+
+      const catSel = document.getElementById("chat-report-category");
+      if (catSel) {
+        catSel.innerHTML = peerIsStaff
+          ? `<option value="UNWANTED_ADMIN_CONTACT">Kontak Staf Tidak Diinginkan</option>
+             <option value="ABUSE_OF_PRIVILEGES">Penyalahgunaan Wewenang</option>
+             <option value="HARASSMENT">Pelecehan / Intimidasi</option>
+             <option value="PRIVACY_VIOLATION">Pelanggaran Privasi</option>
+             <option value="IMPERSONATION">Peniruan Identitas</option>
+             <option value="OTHER_MISCONDUCT">Pelanggaran Staf Lainnya</option>`
+          : `<option value="HARASSMENT">Pelecehan / Pesan Mengganggu</option>
+             <option value="SPAM">Spam / Pesan Berulang</option>
+             <option value="SCAM_FRAUD">Penipuan</option>
+             <option value="IMPERSONATION">Peniruan Identitas</option>
+             <option value="INAPPROPRIATE_CONTENT">Konten Tidak Pantas</option>
+             <option value="PRIVACY_VIOLATION">Pelanggaran Privasi</option>
+             <option value="OTHER">Lainnya</option>`;
+      }
+
+      const evSec = document.getElementById("chat-report-evidence-section");
+      const previewEl = document.getElementById("report-selected-msg-preview");
+      const attachToggle = document.getElementById("toggle-attach-msg-evidence");
+      const ctxToggle = document.getElementById("toggle-attach-ctx-evidence");
+
+      // Pick either clicked message or most recent peer message if available
+      let candidateMsg = preselectedMsgId
+        ? renderedMessages.find((m) => m.id === preselectedMsgId)
+        : renderedMessages
+            .slice()
+            .reverse()
+            .find((m) => m.senderUuid !== myPublicUuid && m.decrypted?.ok);
+
+      if (candidateMsg && candidateMsg.decrypted?.ok) {
+        reportSelectedMsgId = candidateMsg.id;
+        evSec.classList.remove("hidden");
+        evSec.classList.add("flex");
+        const txt = String(candidateMsg.decrypted.payload?.text || "");
+        previewEl.textContent = `@${activeConv.peer.username}: "${txt}"`;
+        attachToggle.checked = Boolean(preselectedMsgId);
+        ctxToggle.checked = false;
+      } else {
+        reportSelectedMsgId = null;
+        evSec.classList.add("hidden");
+        evSec.classList.remove("flex");
+        attachToggle.checked = false;
+        ctxToggle.checked = false;
+      }
+
+      document.getElementById("chat-report-description").value = "";
+      document.getElementById("chat-report-also-block").checked = true;
+      chatReportModal.classList.remove("hidden");
+      chatReportModal.classList.add("flex");
+    }
+
+    document.querySelectorAll("[data-close-chat-report]").forEach((b) => {
+      b.addEventListener("click", closeChatReportModal);
+    });
+    chatReportModal?.addEventListener("click", (e) => {
+      if (e.target === chatReportModal) closeChatReportModal();
+    });
+
+    document.getElementById("btn-report-chat-thread")?.addEventListener("click", () => {
+      openChatReportModal(null, false);
+    });
+    document.getElementById("btn-report-official-misconduct")?.addEventListener("click", () => {
+      openChatReportModal(null, true);
+    });
+    document.getElementById("btn-block-official-staff")?.addEventListener("click", () => {
+      document.getElementById("btn-block-chat-peer")?.click();
+    });
+
+    document.getElementById("chat-messages-list")?.addEventListener("click", (e) => {
+      const repBtn = e.target.closest("[data-report-msg-id]");
+      if (repBtn) {
+        openChatReportModal(repBtn.getAttribute("data-report-msg-id"), false);
+      }
+    });
+
+    document.getElementById("chat-report-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!activeConv) return;
+
+      const category = document.getElementById("chat-report-category").value;
+      const description = document.getElementById("chat-report-description").value.trim();
+      const blockTarget = document.getElementById("chat-report-also-block").checked;
+      const attachMsg = document.getElementById("toggle-attach-msg-evidence").checked;
+      const attachCtx = document.getElementById("toggle-attach-ctx-evidence").checked;
+      const submitBtn = document.getElementById("btn-submit-chat-report");
+
+      if (description.length < 5) {
+        DuitKu.showToast("Jelaskan keterangan laporan minimal 5 karakter.", "warning");
+        return;
+      }
+
+      const peerIsStaff = Boolean(activeConv.peer.verifiedRole);
+      let targetType = peerIsStaff ? "ADMIN_MISCONDUCT" : "USER";
+      let evidence = undefined;
+      let targetRefUuid = undefined;
+
+      if (attachMsg && reportSelectedMsgId) {
+        const idx = renderedMessages.findIndex((m) => m.id === reportSelectedMsgId);
+        if (idx >= 0) {
+          if (!peerIsStaff) targetType = "MESSAGE";
+          const selItem = serializeRenderedMsgForEvidence(renderedMessages[idx]);
+          targetRefUuid = selItem.messageId;
+          const contextMessages = [];
+          if (attachCtx) {
+            const start = Math.max(0, idx - 2);
+            const end = Math.min(renderedMessages.length - 1, idx + 1);
+            for (let i = start; i <= end; i += 1) {
+              if (i !== idx && contextMessages.length < 3) {
+                const serialized = serializeRenderedMsgForEvidence(renderedMessages[i]);
+                if (serialized) contextMessages.push(serialized);
+              }
+            }
+          }
+          evidence = {
+            consentConfirmed: true,
+            selectedMessage: selItem,
+            contextMessages
+          };
+        }
+      }
+
+      DuitKu.form.setButtonLoading(submitBtn, true, "Mengirim...");
+      try {
+        const res = await DuitKu.api.reports.submit({
+          targetUuid: activeConv.peer.publicUuid,
+          targetType,
+          category,
+          description,
+          blockTarget,
+          conversationUuid: activeConv.conversationUuid,
+          targetRefUuid,
+          evidence
+        });
+        closeChatReportModal();
+        DuitKu.showToast(res.message || "Laporan berhasil dikirim.", "success");
+        if (blockTarget) {
+          if (activeRoomSub) {
+            activeRoomSub.unsubscribe();
+            activeRoomSub = null;
+          }
+          activeConv = null;
+          document.getElementById("chat-thread-active")?.classList.add("hidden");
+          document.getElementById("chat-thread-empty")?.classList.remove("hidden");
+          setMobileViewMode("inbox");
+        }
+        await refreshAllLists();
+      } catch (err) {
+        DuitKu.showToast(err.message || "Gagal mengirim laporan.", "error");
+      } finally {
+        DuitKu.form.setButtonLoading(submitBtn, false);
+      }
+    });
+
+    async function loadStaffOfficialControlsIfEligible() {
+      if (!mySocial || !mySocial.profile?.verifiedRole) return;
+      const staffBox = document.getElementById("staff-official-contact-box");
+      if (staffBox) {
+        staffBox.classList.remove("hidden");
+        staffBox.classList.add("flex");
+      }
+      try {
+        const restrRes = await DuitKu.api.reports.listMyRestrictions();
+        const activeList = (restrRes.restrictions || []).filter(
+          (r) => r.status === "ACTIVE" || r.status === "APPEALED"
+        );
+        const banner = document.getElementById("staff-restrictions-banner");
+        if (!banner) return;
+        if (!activeList.length) {
+          banner.classList.add("hidden");
+          banner.classList.remove("flex");
+          return;
+        }
+        const esc = DuitKu.escapeHtml;
+        banner.classList.remove("hidden");
+        banner.classList.add("flex");
+        banner.innerHTML = activeList
+          .map(
+            (r) => `
+            <div class="flex flex-col gap-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-label-sm text-[11px] font-bold">Pembatasan Kontak Aktif (${
+                  r.scope === "SPECIFIC_USER"
+                    ? `@${esc(r.targetUsername || "pengguna")}`
+                    : "Seluruh Kontak Resmi"
+                })</span>
+                ${
+                  r.status === "ACTIVE"
+                    ? `<button type="button" data-appeal-restr="${esc(
+                        r.restrictionUuid
+                      )}" class="px-2 py-0.5 rounded bg-primary-container text-on-primary font-label-sm text-[10px] font-bold">Ajukan Banding</button>`
+                    : `<span class="font-label-sm text-[10px] font-bold">Menunggu Tinjauan Banding</span>`
+                }
+              </div>
+              <p class="font-body-sm text-[11px]">${esc(r.reason)}</p>
+            </div>`
+          )
+          .join("");
+
+        banner.onclick = async (ev) => {
+          const btn = ev.target.closest("[data-appeal-restr]");
+          if (!btn) return;
+          const rUuid = btn.getAttribute("data-appeal-restr");
+          const note = window.prompt("Masukkan alasan permohonan banding (minimal 8 karakter):");
+          if (!note || note.trim().length < 8) return;
+          try {
+            const res = await DuitKu.api.reports.appealRestriction(rUuid, note.trim());
+            DuitKu.showToast(res.message, "success");
+            await loadStaffOfficialControlsIfEligible();
+          } catch (err) {
+            DuitKu.showToast(err.message || "Gagal mengajukan banding.", "error");
+          }
+        };
+      } catch (_) {}
+    }
+
     // Initialize Authenticated Session, E2EE Device Keys, & Transport
     try {
       const [meBundle, cfg] = await Promise.all([
@@ -1333,6 +1669,7 @@
       }
 
       await initSupabaseTransport();
+      await loadStaffOfficialControlsIfEligible();
       await refreshAllLists();
 
       const params = new URLSearchParams(location.search);

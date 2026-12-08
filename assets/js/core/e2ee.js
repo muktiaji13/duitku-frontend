@@ -1544,6 +1544,7 @@
     fromBase64Url,
     buildSpkSignedTranscript,
     buildMessageAad,
+    canonicalizeEnvelopesForSignature,
     createMemoryVaultStorage,
     createE2eeEngine,
     ensureDeviceInitialized: (...args) => getDefaultInstance().ensureDeviceInitialized(...args),

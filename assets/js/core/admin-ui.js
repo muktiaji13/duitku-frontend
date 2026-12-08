@@ -191,6 +191,7 @@
   }
 
   global.DuitKu = global.DuitKu || {
+    isAuthenticated: () => false,
     escapeHtml,
     getApiBase,
     showToast,

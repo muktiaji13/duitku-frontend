@@ -75,13 +75,14 @@
     }
 
     const data = await res.json().catch(() => ({}));
-    if (res.status === 401 || res.status === 403) {
+    if (res.status === 401 || (res.status === 403 && endpoint === "/api/admin/auth/me")) {
       clearAdminSession();
       location.replace("admin-login.html");
       throw new Error(data.error || "Sesi Admin telah berakhir.");
     }
     if (!res.ok) {
       const err = new Error(data.error || `Permintaan gagal (${res.status})`);
+      err.status = res.status;
       err.fields = data.fields || null;
       throw err;
     }
@@ -366,32 +367,70 @@
     const esc = DuitKu.escapeHtml;
     const wrap = document.getElementById("admin-accounts-list");
     if (!wrap) return;
+    const isSuper = Boolean(currentAdmin && Number(currentAdmin.authorityRank || 0) >= 3);
 
     wrap.innerHTML = admins
       .map((a) => {
         const isSelf = currentAdmin && Number(a.id) === Number(currentAdmin.id || currentAdmin.adminId);
+        const userOpts =
+          `<option value="">-- Tidak ditautkan ke profil user --</option>` +
+          cachedUsers
+            .map(
+              (u) =>
+                `<option value="${u.id}" ${Number(a.linkedUserId) === Number(u.id) ? "selected" : ""}>#${u.id} ${esc(
+                  u.name
+                )} (@${esc(u.username || "user")})</option>`
+            )
+            .join("");
+
         return `
-          <div class="p-space-md rounded-xl bg-surface-container-low flex items-center justify-between gap-3">
-            <div class="flex items-center gap-3 min-w-0">
-              <div class="w-10 h-10 rounded-full bg-primary-container text-secondary-container flex items-center justify-center shrink-0 font-bold">
-                <span class="material-symbols-outlined text-[20px]">shield_person</span>
-              </div>
-              <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <p class="font-label-md text-label-md text-primary font-bold truncate">${esc(a.name)}</p>
-                  <span class="px-2 py-0.5 rounded-full bg-secondary-container text-primary font-label-sm text-[11px] font-semibold">@${esc(a.username)}</span>
-                  ${isSelf ? '<span class="px-2 py-0.5 rounded-full bg-primary text-on-primary font-label-sm text-[10px] font-bold">Akun Kamu</span>' : ""}
+          <div class="p-space-md rounded-xl bg-surface-container-low flex flex-col gap-2.5">
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-full bg-primary-container text-secondary-container flex items-center justify-center shrink-0 font-bold">
+                  <span class="material-symbols-outlined text-[20px]">shield_person</span>
                 </div>
-                <p class="font-body-sm text-body-sm text-on-surface-variant truncate">${esc(a.email)} • ${esc(a.roleLabel)}</p>
-                <p class="font-label-sm text-[11px] text-outline mt-0.5">Login terakhir: ${esc(formatDateTimeID(a.lastLoginAt))}</p>
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <p class="font-label-md text-label-md text-primary font-bold truncate">${esc(a.name)}</p>
+                    <span class="px-2 py-0.5 rounded-full bg-secondary-container text-primary font-label-sm text-[11px] font-semibold">@${esc(a.username)}</span>
+                    <span class="px-2 py-0.5 rounded-full bg-surface-container-highest text-primary font-label-sm text-[10px] font-bold">${esc(
+                      a.authorityLevel || "ADMIN"
+                    )}</span>
+                    ${isSelf ? '<span class="px-2 py-0.5 rounded-full bg-primary text-on-primary font-label-sm text-[10px] font-bold">Akun Kamu</span>' : ""}
+                  </div>
+                  <p class="font-body-sm text-body-sm text-on-surface-variant truncate">${esc(a.email)} • ${esc(a.roleLabel)}</p>
+                  <p class="font-label-sm text-[11px] text-outline mt-0.5">
+                    ${
+                      a.linkedUserId
+                        ? `Tertaut ke profil sosial: @${esc(a.linkedUsername || a.linkedUserName || `user_${a.linkedUserId}`)} • `
+                        : ""
+                    }Login terakhir: ${esc(formatDateTimeID(a.lastLoginAt))}
+                  </p>
+                </div>
               </div>
+              ${
+                isSelf || !isSuper || a.isPrimaryOwner
+                  ? ""
+                  : `<button type="button" data-delete-admin="${a.id}" data-delete-admin-name="${esc(a.username)}" class="w-9 h-9 shrink-0 rounded-xl bg-surface-container-lowest hover:bg-error-container text-on-surface-variant hover:text-on-error-container flex items-center justify-center transition-colors" title="Hapus Admin">
+                       <span class="material-symbols-outlined text-[18px]">delete</span>
+                     </button>`
+              }
             </div>
             ${
-              isSelf
-                ? ""
-                : `<button type="button" data-delete-admin="${a.id}" data-delete-admin-name="${esc(a.username)}" class="w-9 h-9 shrink-0 rounded-xl bg-surface-container-lowest hover:bg-error-container text-on-surface-variant hover:text-on-error-container flex items-center justify-center transition-colors" title="Hapus Admin">
-                     <span class="material-symbols-outlined text-[18px]">delete</span>
-                   </button>`
+              isSuper
+                ? `<div class="grid grid-cols-1 sm:grid-cols-12 gap-1.5 pt-2 border-t border-outline-variant/20 items-center">
+                     <select data-link-user-sel="${a.id}" class="sm:col-span-6 bg-surface-container-lowest text-primary font-label-sm text-[11px] font-semibold px-2.5 py-1.5 rounded-lg outline-none">${userOpts}</select>
+                     <select data-link-auth-sel="${a.id}" ${a.isPrimaryOwner ? "disabled" : ""} class="sm:col-span-3 bg-surface-container-lowest text-primary font-label-sm text-[11px] font-bold px-2 py-1.5 rounded-lg outline-none">
+                       <option value="MODERATOR" ${a.authorityLevel === "MODERATOR" ? "selected" : ""}>MODERATOR</option>
+                       <option value="ADMIN" ${a.authorityLevel === "ADMIN" ? "selected" : ""}>ADMIN</option>
+                       <option value="SUPER_ADMIN" ${a.authorityLevel === "SUPER_ADMIN" ? "selected" : ""}>SUPER_ADMIN</option>
+                     </select>
+                     <button type="button" data-save-admin-link="${a.id}" class="sm:col-span-3 py-1.5 px-2.5 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-sm text-[11px] font-bold text-center transition-colors">
+                       Simpan Tautan
+                     </button>
+                   </div>`
+                : ""
             }
           </div>`;
       })
@@ -408,6 +447,26 @@
           await loadAllAdminData();
         } catch (err) {
           DuitKu.showToast(err.message || "Gagal menghapus Admin.", "error");
+        }
+      });
+    });
+
+    wrap.querySelectorAll("[data-save-admin-link]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.getAttribute("data-save-admin-link");
+        const userSel = wrap.querySelector(`[data-link-user-sel="${id}"]`);
+        const authSel = wrap.querySelector(`[data-link-auth-sel="${id}"]`);
+        const linkedUserId = userSel && userSel.value ? Number(userSel.value) : null;
+        const authorityLevel = authSel ? authSel.value : "ADMIN";
+        try {
+          const res = await adminApi(`/api/admin/admins/${id}/link-user`, {
+            method: "PUT",
+            body: JSON.stringify({ linkedUserId, authorityLevel })
+          });
+          DuitKu.showToast(res.message || "Tautan akun Admin berhasil disimpan!", "success");
+          await loadAllAdminData(false);
+        } catch (err) {
+          DuitKu.showToast(err.message || "Gagal memperbarui tautan Admin.", "error");
         }
       });
     });
@@ -441,15 +500,399 @@
     }
   }
 
+  function populateRestrictionSelects(users) {
+    const staffSel = document.getElementById("restr-staff-select");
+    const tgtSel = document.getElementById("restr-target-select");
+    const esc = DuitKu.escapeHtml;
+    if (staffSel) {
+      const staffUsers = users.filter((u) => u.systemRole && u.systemRole !== "USER");
+      staffSel.innerHTML = staffUsers.length
+        ? staffUsers
+            .map(
+              (u) =>
+                `<option value="${u.id}">@${esc(u.username || u.name)} (${esc(u.systemRole)})</option>`
+            )
+            .join("")
+        : `<option value="">-- Belum ada user berstatus staf --</option>`;
+    }
+    if (tgtSel) {
+      tgtSel.innerHTML =
+        `<option value="">Seluruh Kontak Resmi (Global)</option>` +
+        users
+          .map((u) => `<option value="${u.id}">Spesifik: @${esc(u.username || u.name)}</option>`)
+          .join("");
+    }
+  }
+
+  function renderModerationReports(reports) {
+    const wrap = document.getElementById("moderation-reports-list");
+    const badge = document.getElementById("nav-open-reports-badge");
+    const esc = DuitKu.escapeHtml;
+    const openCount = (reports || []).filter((r) => r.status === "OPEN").length;
+    if (badge) {
+      if (openCount > 0) {
+        badge.textContent = String(openCount);
+        badge.classList.remove("hidden");
+        badge.classList.add("inline-flex");
+      } else {
+        badge.classList.add("hidden");
+        badge.classList.remove("inline-flex");
+      }
+    }
+    if (!wrap) return;
+    if (!reports || !reports.length) {
+      wrap.innerHTML = `<p class="font-body-sm text-on-surface-variant py-4 text-center">Tidak ada laporan pelanggaran yang perlu ditinjau pada cakupan wewenang Anda.</p>`;
+      return;
+    }
+
+    wrap.innerHTML = reports
+      .map((r) => {
+        const sevCls =
+          r.severity === "CRITICAL"
+            ? "bg-error text-on-error"
+            : r.severity === "HIGH"
+            ? "bg-error-container text-on-error-container"
+            : "bg-surface-container-highest text-primary";
+        const stCls =
+          r.status === "OPEN"
+            ? "bg-[#fef3c7] text-[#92400e]"
+            : r.status === "IN_REVIEW"
+            ? "bg-[#dbeafe] text-[#1e3a8a]"
+            : "bg-secondary-container text-primary";
+        return `
+          <div class="p-3.5 rounded-xl bg-surface-container-low flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-full font-label-sm text-[10px] font-bold ${sevCls}">${esc(
+                  r.severity
+                )}</span>
+                <span class="px-2 py-0.5 rounded-full font-label-sm text-[10px] font-bold ${stCls}">${esc(
+                  r.status
+                )}</span>
+                <span class="font-label-md text-label-md text-primary font-bold">${esc(
+                  r.targetType
+                )} • ${esc(r.category)}</span>
+                ${
+                  r.hasMessageEvidence
+                    ? `<span class="px-2 py-0.5 rounded-full ${
+                        r.evidenceSignatureVerified
+                          ? "bg-secondary-container text-primary"
+                          : "bg-error-container text-on-error-container"
+                      } font-label-sm text-[10px] font-bold">${
+                        r.evidenceSignatureVerified ? "Bukti E2EE ECDSA Valid" : "Tanda Tangan Tidak Valid"
+                      }</span>`
+                    : ""
+                }
+              </div>
+              <p class="font-body-sm text-body-sm text-on-surface mt-1 line-clamp-2">${esc(
+                r.description
+              )}</p>
+              <p class="font-label-sm text-[11px] text-outline mt-1">
+                Pelapor: <strong>@${esc(r.reporter.username)}</strong> → Dilaporkan: <strong>@${esc(
+                  r.reportedUser.username
+                )}</strong>${r.reportedUser.isStaff ? ` (${esc(r.reportedUser.staffRole)})` : ""} • ${esc(
+                  formatDateTimeID(r.createdAt)
+                )}
+              </p>
+            </div>
+            <button type="button" data-open-report-detail="${esc(
+              r.reportUuid
+            )}" class="px-3.5 py-2 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-label-sm text-label-sm font-bold shrink-0 transition-colors">
+              Tinjau &amp; Putuskan
+            </button>
+          </div>`;
+      })
+      .join("");
+
+    wrap.querySelectorAll("[data-open-report-detail]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        openAdminReportDetailModal(btn.getAttribute("data-open-report-detail"));
+      });
+    });
+  }
+
+  async function openAdminReportDetailModal(reportUuid) {
+    const modal = document.getElementById("modal-admin-report-detail");
+    const body = document.getElementById("admin-report-detail-body");
+    if (!modal || !body) return;
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+    body.innerHTML = `<p class="font-body-sm text-on-surface-variant py-6 text-center">Memuat bukti &amp; jejak audit laporan...</p>`;
+
+    try {
+      const res = await adminApi(`/api/admin/reports/${encodeURIComponent(reportUuid)}`);
+      const r = res.report;
+      const esc = DuitKu.escapeHtml;
+
+      let evidenceHtml = `<div class="rounded-xl bg-surface-container-low p-3 font-body-sm text-on-surface-variant">Pelapor mengirim laporan metadata tanpa melampirkan dekripsi pesan E2EE.</div>`;
+      if (r.evidence && r.evidence.selectedMessage) {
+        const sm = r.evidence.selectedMessage;
+        const ctxList = Array.isArray(r.evidence.contextMessages) ? r.evidence.contextMessages : [];
+        evidenceHtml = `
+          <div class="rounded-xl bg-surface-container-low p-3.5 flex flex-col gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <span class="font-label-sm text-label-sm text-primary font-bold">Bukti Pesan Terdekripsi (Persetujuan Eksplisit Pelapor)</span>
+              <span class="px-2 py-0.5 rounded-full ${
+                sm.signatureVerified
+                  ? "bg-secondary-container text-primary"
+                  : "bg-error-container text-on-error-container"
+              } font-label-sm text-[10px] font-bold">
+                ${
+                  sm.signatureVerified
+                    ? "Terverifikasi ECDSA P-256"
+                    : `Gagal Verifikasi (${esc(sm.verificationReason || "INVALID")})`
+                }
+              </span>
+            </div>
+            <div class="rounded-lg bg-surface-container-lowest p-3 border border-outline-variant/25">
+              <p class="font-body-sm text-body-sm text-on-surface whitespace-pre-wrap">${esc(
+                sm.plaintext
+              )}</p>
+              <p class="font-label-sm text-[10px] text-outline mt-1">MsgID: ${esc(
+                sm.messageId
+              )} • Perangkat: ${esc(sm.senderDeviceId)}</p>
+            </div>
+            ${
+              ctxList.length
+                ? `<div class="flex flex-col gap-1 pt-1">
+                     <span class="font-label-sm text-[11px] text-on-surface-variant font-bold">Pesan Konteks Sekitar (${ctxList.length}):</span>
+                     ${ctxList
+                       .map(
+                         (cm) => `<div class="rounded bg-surface-container-lowest/80 p-2 font-body-sm text-[12px] text-on-surface-variant">
+                           <span>${esc(cm.plaintext)}</span>
+                           <span class="block text-[10px] text-outline">ECDSA: ${
+                             cm.signatureVerified ? "Valid" : "Tidak Valid"
+                           }</span>
+                         </div>`
+                       )
+                       .join("")}
+                   </div>`
+                : ""
+            }
+          </div>`;
+      }
+
+      body.innerHTML = `
+        <div class="rounded-xl bg-surface-container-low p-3 flex flex-col gap-1">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-label-md text-label-md text-primary font-bold">${esc(r.targetType)} • ${esc(
+        r.category
+      )}</span>
+            <span class="font-label-sm text-label-sm text-outline">UUID: ${esc(r.reportUuid)}</span>
+          </div>
+          <p class="font-body-sm text-body-sm text-on-surface mt-1">${esc(r.description)}</p>
+          <p class="font-label-sm text-[11px] text-outline mt-1">Pelapor: @${esc(
+            r.reporter.username
+          )} → Dilaporkan: @${esc(r.reportedUser.username)}</p>
+        </div>
+        ${evidenceHtml}
+        <form id="admin-resolve-report-form" class="rounded-xl bg-surface-container-low p-3.5 flex flex-col gap-2.5" novalidate>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div class="flex flex-col">
+              <label class="font-label-sm text-[11px] text-primary font-bold mb-1">Status Laporan</label>
+              <select id="resolve-report-status" class="bg-surface-container-lowest text-primary font-label-sm text-label-sm font-bold px-2.5 py-2 rounded-lg outline-none">
+                <option value="OPEN" ${r.status === "OPEN" ? "selected" : ""}>OPEN</option>
+                <option value="IN_REVIEW" ${r.status === "IN_REVIEW" ? "selected" : ""}>IN_REVIEW</option>
+                <option value="RESOLVED_ACTIONED" ${r.status === "RESOLVED_ACTIONED" ? "selected" : ""}>RESOLVED_ACTIONED</option>
+                <option value="DISMISSED" ${r.status === "DISMISSED" ? "selected" : ""}>DISMISSED</option>
+              </select>
+            </div>
+            <div class="flex flex-col">
+              <label class="font-label-sm text-[11px] text-primary font-bold mb-1">Tingkat Keparahan (Severity)</label>
+              <select id="resolve-report-severity" class="bg-surface-container-lowest text-primary font-label-sm text-label-sm font-bold px-2.5 py-2 rounded-lg outline-none">
+                <option value="NORMAL" ${r.severity === "NORMAL" ? "selected" : ""}>NORMAL</option>
+                <option value="HIGH" ${r.severity === "HIGH" ? "selected" : ""}>HIGH</option>
+                <option value="CRITICAL" ${r.severity === "CRITICAL" ? "selected" : ""}>CRITICAL</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex flex-col">
+            <label class="font-label-sm text-[11px] text-primary font-bold mb-1">Catatan Keputusan Moderasi</label>
+            <textarea id="resolve-report-note" rows="2" maxlength="500" placeholder="Catat tindakan atau alasan penyelesaian..." class="bg-surface-container-lowest px-2.5 py-2 rounded-lg font-body-sm text-body-sm text-on-surface outline-none resize-none">${esc(
+              r.resolutionNote || ""
+            )}</textarea>
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="submit" class="px-4 py-2 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-label-sm text-label-sm font-bold transition-colors">
+              Simpan Keputusan
+            </button>
+          </div>
+        </form>
+      `;
+
+      document.getElementById("admin-resolve-report-form")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const status = document.getElementById("resolve-report-status").value;
+        const severity = document.getElementById("resolve-report-severity").value;
+        const resolutionNote = document.getElementById("resolve-report-note").value.trim();
+        try {
+          const upd = await adminApi(`/api/admin/reports/${encodeURIComponent(reportUuid)}`, {
+            method: "PUT",
+            body: JSON.stringify({ status, severity, resolutionNote })
+          });
+          DuitKu.showToast(upd.message || "Laporan berhasil diperbarui.", "success");
+          modal.classList.add("hidden");
+          modal.classList.remove("flex");
+          await loadAllAdminData(false);
+        } catch (err) {
+          DuitKu.showToast(err.message || "Gagal memperbarui laporan.", "error");
+        }
+      });
+    } catch (err) {
+      body.innerHTML = `<p class="font-body-sm text-error py-4 text-center">${DuitKu.escapeHtml(
+        err.message || "Akses ditolak."
+      )}</p>`;
+    }
+  }
+
+  function renderStaffRestrictions(restrictions) {
+    const wrap = document.getElementById("moderation-restrictions-list");
+    if (!wrap) return;
+    const esc = DuitKu.escapeHtml;
+    if (!restrictions || !restrictions.length) {
+      wrap.innerHTML = `<p class="font-body-sm text-on-surface-variant py-3 text-center">Belum ada pembatasan kontak staf aktif.</p>`;
+      return;
+    }
+
+    wrap.innerHTML = restrictions
+      .map((r) => {
+        const canAct = r.status === "ACTIVE" || r.status === "APPEALED";
+        return `
+          <div class="p-3 rounded-xl bg-surface-container-low flex flex-col gap-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <span class="font-label-sm text-label-sm text-primary font-bold">
+                @${esc(r.restrictedStaff.username)} (${esc(r.restrictedStaff.systemRole)}) → ${
+                  r.targetUser ? `@${esc(r.targetUser.username)}` : "Global (Semua Kontak Resmi)"
+                }
+              </span>
+              <span class="px-2 py-0.5 rounded-full ${
+                r.status === "APPEALED"
+                  ? "bg-[#fef3c7] text-[#92400e]"
+                  : r.status === "ACTIVE"
+                  ? "bg-error-container text-on-error-container"
+                  : "bg-surface-container-highest text-outline"
+              } font-label-sm text-[10px] font-bold">${esc(r.status)}</span>
+            </div>
+            <p class="font-body-sm text-[12px] text-on-surface">${esc(r.reason)}</p>
+            ${
+              r.appealNote
+                ? `<p class="font-body-sm text-[11px] text-[#92400e] bg-[#fef3c7]/60 p-2 rounded-lg">Permohonan Banding Staf: "${esc(
+                    r.appealNote
+                  )}"</p>`
+                : ""
+            }
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <span class="font-label-sm text-[10px] text-outline">Oleh @${esc(r.creatorAdmin)} • ${
+                r.expiresAt ? `Berakhir ${esc(formatDateTimeID(r.expiresAt))}` : "Permanen"
+              }</span>
+              ${
+                canAct
+                  ? `<div class="flex items-center gap-1.5">
+                       ${
+                         r.status === "APPEALED"
+                           ? `<button type="button" data-review-restr="${esc(
+                               r.restrictionUuid
+                             )}" data-review-action="REJECT_APPEAL" class="px-2.5 py-1 rounded-lg bg-surface-container-highest text-primary font-label-sm text-[10px] font-bold">Tolak Banding</button>`
+                           : ""
+                       }
+                       <button type="button" data-review-restr="${esc(
+                         r.restrictionUuid
+                       )}" data-review-action="REVOKE" class="px-2.5 py-1 rounded-lg bg-secondary-container text-primary font-label-sm text-[10px] font-bold">Cabut Pembatasan</button>
+                     </div>`
+                  : ""
+              }
+            </div>
+          </div>`;
+      })
+      .join("");
+
+    wrap.querySelectorAll("[data-review-restr]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const uuid = btn.getAttribute("data-review-restr");
+        const action = btn.getAttribute("data-review-action");
+        try {
+          const res = await adminApi(`/api/admin/restrictions/${encodeURIComponent(uuid)}/review`, {
+            method: "POST",
+            body: JSON.stringify({
+              action,
+              decisionNote: action === "REVOKE" ? "Dicabut melalui pusat moderasi" : "Banding ditolak"
+            })
+          });
+          DuitKu.showToast(res.message, "success");
+          await loadAllAdminData(false);
+        } catch (err) {
+          DuitKu.showToast(err.message || "Gagal meninjau pembatasan.", "error");
+        }
+      });
+    });
+  }
+
+  function renderContactAuditLogs(logs) {
+    const wrap = document.getElementById("moderation-contact-audit-list");
+    if (!wrap) return;
+    const esc = DuitKu.escapeHtml;
+    if (!logs || !logs.length) {
+      wrap.innerHTML = `<p class="font-body-sm text-on-surface-variant py-4 text-center">Belum ada aktivitas kontak resmi staf tercatat.</p>`;
+      return;
+    }
+
+    wrap.innerHTML = logs
+      .map((l) => {
+        const outCls =
+          l.outcome === "EMERGENCY_OVERRIDE"
+            ? "bg-error text-on-error"
+            : l.outcome === "AUTHORIZED"
+            ? "bg-secondary-container text-primary"
+            : "bg-error-container text-on-error-container";
+        return `
+          <div class="p-3 rounded-xl bg-surface-container-low flex flex-col gap-1">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <span class="font-label-sm text-label-sm text-primary font-bold">@${esc(
+                l.staff.username
+              )} (${esc(l.staff.role)}) → @${esc(l.targetUser.username)}</span>
+              <span class="px-2 py-0.5 rounded-full font-label-sm text-[10px] font-bold ${outCls}">${esc(
+                l.outcome
+              )}</span>
+            </div>
+            <p class="font-body-sm text-[12px] text-on-surface">[${esc(l.contactCategory)}] ${esc(
+              l.contactReason
+            )}</p>
+            <span class="font-label-sm text-[10px] text-outline">
+              ${esc(formatDateTimeID(l.createdAt))}${
+                l.priorStaffBlockCount > 0
+                  ? ` • Peringatan: User pernah memblokir ${l.priorStaffBlockCount} akun staf`
+                  : ""
+              }
+            </span>
+          </div>`;
+      })
+      .join("");
+  }
+
   async function loadAllAdminData(showToastFeedback = false) {
     try {
-      const [meRes, overviewRes, usersRes, adminsRes, notifsRes, releaseRes] = await Promise.all([
+      const statusFilter = document.getElementById("admin-report-status-filter")?.value || "";
+      const repQuery = statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : "";
+      const [
+        meRes,
+        overviewRes,
+        usersRes,
+        adminsRes,
+        notifsRes,
+        releaseRes,
+        reportsRes,
+        restrictionsRes,
+        auditLogsRes
+      ] = await Promise.all([
         adminApi("/api/admin/auth/me"),
         adminApi("/api/admin/overview"),
         adminApi("/api/admin/users"),
         adminApi("/api/admin/admins"),
         adminApi("/api/admin/notifications"),
-        adminApi("/api/admin/app-release").catch(() => null)
+        adminApi("/api/admin/app-release").catch(() => null),
+        adminApi(`/api/admin/reports${repQuery}`).catch(() => ({ reports: [] })),
+        adminApi("/api/admin/restrictions").catch(() => ({ restrictions: [] })),
+        adminApi("/api/admin/contact-audit-logs?limit=40").catch(() => ({ logs: [] }))
       ]);
 
       renderAdminIdentity(meRes.admin);
@@ -457,11 +900,15 @@
 
       cachedUsers = usersRes.users || [];
       populateUserSelect(cachedUsers);
+      populateRestrictionSelects(cachedUsers);
       renderUsersDirectory(document.getElementById("admin-user-search")?.value || "");
 
       renderAdminsList(adminsRes.admins || []);
       renderSentNotifications(notifsRes.notifications || []);
       if (releaseRes) renderAppReleaseConfig(releaseRes);
+      renderModerationReports(reportsRes.reports || []);
+      renderStaffRestrictions(restrictionsRes.restrictions || []);
+      renderContactAuditLogs(auditLogsRes.logs || []);
 
       if (showToastFeedback) {
         DuitKu.showToast("Data Panel Admin & status TiDB berhasil diperbarui!", "success");
@@ -750,6 +1197,7 @@
           name: nameEl.value.trim(),
           email: emailEl.value.trim().toLowerCase(),
           roleLabel: roleEl.value.trim() || "Administrator",
+          authorityLevel: document.getElementById("new-admin-authority")?.value || "ADMIN",
           password: pwEl.value
         })
       });
@@ -773,6 +1221,59 @@
         err.fields
       );
       DuitKu.showToast(err.message || "Gagal membuat akun Admin baru.", "error");
+    } finally {
+      DuitKu.form.setButtonLoading(btn, false);
+    }
+  });
+
+  document.getElementById("admin-report-status-filter")?.addEventListener("change", () => {
+    loadAllAdminData(false);
+  });
+
+  document.querySelectorAll("[data-close-admin-report-modal]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const m = document.getElementById("modal-admin-report-detail");
+      if (m) {
+        m.classList.add("hidden");
+        m.classList.remove("flex");
+      }
+    });
+  });
+
+  document.getElementById("create-restriction-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const staffId = document.getElementById("restr-staff-select")?.value;
+    const targetId = document.getElementById("restr-target-select")?.value;
+    const reason = document.getElementById("restr-reason-input")?.value.trim() || "";
+    const hoursRaw = document.getElementById("restr-duration-hours")?.value.trim() || "";
+    const btn = document.getElementById("btn-create-restriction");
+
+    if (!staffId) {
+      DuitKu.showToast("Pilih akun staf yang akan dibatasi.", "warning");
+      return;
+    }
+    if (reason.length < 8) {
+      DuitKu.showToast("Alasan pembatasan minimal 8 karakter.", "warning");
+      return;
+    }
+
+    DuitKu.form.setButtonLoading(btn, true, "Menyimpan...");
+    try {
+      const res = await adminApi("/api/admin/restrictions", {
+        method: "POST",
+        body: JSON.stringify({
+          restrictedUserId: Number(staffId),
+          targetUserId: targetId ? Number(targetId) : null,
+          reason,
+          durationHours: hoursRaw ? Number(hoursRaw) : null
+        })
+      });
+      document.getElementById("restr-reason-input").value = "";
+      document.getElementById("restr-duration-hours").value = "";
+      DuitKu.showToast(res.message || "Pembatasan kontak staf aktif!", "success");
+      await loadAllAdminData(false);
+    } catch (err) {
+      DuitKu.showToast(err.message || "Gagal membuat pembatasan kontak.", "error");
     } finally {
       DuitKu.form.setButtonLoading(btn, false);
     }

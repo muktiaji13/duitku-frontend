@@ -1162,10 +1162,13 @@
           method: "GET"
         });
       },
-      async openConversation(targetIdentifier) {
+      async openConversation(targetIdentifier, options = {}) {
         return apiRequest("/api/chat/conversations", {
           method: "POST",
-          body: JSON.stringify({ targetUuid: targetIdentifier })
+          body: JSON.stringify({
+            targetUuid: targetIdentifier,
+            ...(options || {})
+          })
         });
       },
       async notifyMessage(convUuid, payload = {}) {
@@ -1202,6 +1205,30 @@
         return apiRequest(`/api/chat-requests/${encodeURIComponent(convUuid)}/reject`, {
           method: "POST"
         });
+      }
+    },
+
+    reports: {
+      async submit(payload) {
+        return apiRequest("/api/reports", {
+          method: "POST",
+          body: JSON.stringify(payload || {})
+        });
+      },
+      async listMine() {
+        return apiRequest("/api/reports/mine", { method: "GET" });
+      },
+      async listMyRestrictions() {
+        return apiRequest("/api/reports/my-restrictions", { method: "GET" });
+      },
+      async appealRestriction(restrictionUuid, appealNote) {
+        return apiRequest(
+          `/api/reports/my-restrictions/${encodeURIComponent(restrictionUuid)}/appeal`,
+          {
+            method: "POST",
+            body: JSON.stringify({ appealNote })
+          }
+        );
       }
     },
 
