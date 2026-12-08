@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>DuitKu — Sosial &amp; Teman</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/tailwind-config.js"></script>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+</head>
+<body class="bg-surface font-body-md text-on-surface antialiased">
+  <aside id="app-sidebar"></aside>
+
+  <div class="lg:pl-64 min-h-screen flex flex-col">
+    <header id="app-header"></header>
+
+    <main class="flex-1 pt-16 pb-28 lg:pb-space-xl bg-surface">
+      <div class="w-full max-w-5xl mx-auto px-margin lg:px-gutter-desktop py-space-md lg:py-space-lg flex flex-col gap-space-md lg:gap-space-lg">
+        <!-- Page Intro -->
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-1.5 mb-1">
+              <span class="font-label-sm text-label-sm uppercase tracking-wider text-secondary font-bold">Jejaring Privat DuitKu</span>
+              <span class="w-1 h-1 rounded-full bg-outline-variant"></span>
+              <span class="font-label-sm text-label-sm text-on-surface-variant">Data Keuangan Tetap Rahasia</span>
+            </div>
+            <h1 class="font-headline-lg-mobile lg:font-headline-lg text-primary tracking-tight">Sosial &amp; Koneksi Teman</h1>
+            <p class="font-body-sm lg:font-body-md text-on-surface-variant mt-0.5">Kelola profil publik/privat, cari teman lewat username, dan atur izin koneksi sosialmu.</p>
+          </div>
+          <a href="pengaturan.html" class="self-start sm:self-auto inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-container-lowest hover:bg-surface-container text-primary font-label-sm text-label-sm font-bold shadow-sm transition-colors">
+            <span class="material-symbols-outlined text-[16px]">photo_camera</span>
+            <span>Ubah Foto Profil</span>
+          </a>
+        </div>
+
+        <!-- My Social Identity Summary Card -->
+        <section class="relative overflow-hidden rounded-2xl bg-primary-container text-on-primary p-space-md lg:p-space-lg shadow-md">
+          <div class="absolute -right-12 -top-12 w-48 h-48 rounded-full bg-secondary-container/15 blur-2xl pointer-events-none"></div>
+          <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-space-md">
+            <div class="flex items-start sm:items-center gap-3.5 min-w-0">
+              <div id="my-social-avatar" class="w-16 h-16 rounded-full bg-secondary-container/20 text-secondary-container flex items-center justify-center shrink-0 overflow-hidden ring-2 ring-secondary-container/40">
+                <span class="material-symbols-outlined text-[30px]">person</span>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <h2 id="my-social-name" class="font-headline-md text-headline-md text-on-primary font-bold truncate">Memuat...</h2>
+                  <span id="my-social-verified"></span>
+                  <span id="my-social-privacy-pill" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-secondary-container/20 text-secondary-container font-label-sm text-[11px] font-bold">
+                    <span class="material-symbols-outlined text-[13px]">lock</span>
+                    <span>Privat</span>
+                  </span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 mt-1">
+                  <button id="btn-copy-my-username" type="button" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-tertiary-container/80 hover:bg-tertiary-container text-secondary-container font-label-md text-label-md font-bold transition-colors" title="Salin username">
+                    <span id="my-social-username">@...</span>
+                    <span class="material-symbols-outlined text-[14px]">content_copy</span>
+                  </button>
+                </div>
+                <p id="my-social-bio" class="font-body-sm text-body-sm text-on-primary-container mt-1.5 line-clamp-2">Belum ada bio singkat.</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 sm:w-80 shrink-0">
+              <button type="button" data-jump-connections="followers" class="rounded-xl bg-tertiary-container/80 hover:bg-tertiary-container p-2.5 text-center transition-colors">
+                <span id="stat-my-followers" class="font-headline-md text-headline-md text-on-primary font-bold block tabular-nums">0</span>
+                <span class="font-label-sm text-label-sm text-secondary-container font-bold uppercase tracking-wider">Pengikut</span>
+              </button>
+              <button type="button" data-jump-connections="following" class="rounded-xl bg-tertiary-container/80 hover:bg-tertiary-container p-2.5 text-center transition-colors">
+                <span id="stat-my-following" class="font-headline-md text-headline-md text-on-primary font-bold block tabular-nums">0</span>
+                <span class="font-label-sm text-label-sm text-secondary-container font-bold uppercase tracking-wider">Mengikuti</span>
+              </button>
+              <button type="button" data-jump-tab="requests" class="rounded-xl bg-tertiary-container/80 hover:bg-tertiary-container p-2.5 text-center transition-colors">
+                <span id="stat-my-requests" class="font-headline-md text-headline-md text-secondary-container font-bold block tabular-nums">0</span>
+                <span class="font-label-sm text-label-sm text-secondary-container font-bold uppercase tracking-wider">Permintaan</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Symmetric 4-Tab Navigation Bar -->
+        <div class="grid grid-cols-4 p-1 bg-surface-container-high rounded-xl shadow-sm gap-1">
+          <button type="button" data-social-tab="search" class="social-tab-btn py-2 px-1 sm:px-3 rounded-lg font-label-sm sm:font-label-md text-label-sm sm:text-label-md text-center justify-center inline-flex items-center gap-1 bg-surface-container-lowest text-primary font-bold shadow-sm transition-all relative">
+            <span class="material-symbols-outlined text-[17px] hidden sm:inline-block">person_search</span>
+            <span class="truncate">Cari</span>
+          </button>
+          <button type="button" data-social-tab="requests" class="social-tab-btn py-2 px-1 sm:px-3 rounded-lg font-label-sm sm:font-label-md text-label-sm sm:text-label-md text-center justify-center inline-flex items-center gap-1 text-on-surface-variant hover:text-primary transition-all relative">
+            <span class="material-symbols-outlined text-[17px] hidden sm:inline-block">person_add</span>
+            <span class="truncate">Permintaan</span>
+            <span id="tab-requests-badge" class="hidden absolute -top-1 right-1 sm:static min-w-[17px] h-[17px] px-1 rounded-full bg-secondary text-on-secondary font-label-sm text-[10px] font-bold items-center justify-center">0</span>
+          </button>
+          <button type="button" data-social-tab="connections" class="social-tab-btn py-2 px-1 sm:px-3 rounded-lg font-label-sm sm:font-label-md text-label-sm sm:text-label-md text-center justify-center inline-flex items-center gap-1 text-on-surface-variant hover:text-primary transition-all relative">
+            <span class="material-symbols-outlined text-[17px] hidden sm:inline-block">group</span>
+            <span class="truncate">Teman</span>
+          </button>
+          <button type="button" data-social-tab="settings" class="social-tab-btn py-2 px-1 sm:px-3 rounded-lg font-label-sm sm:font-label-md text-label-sm sm:text-label-md text-center justify-center inline-flex items-center gap-1 text-on-surface-variant hover:text-primary transition-all relative">
+            <span class="material-symbols-outlined text-[17px] hidden sm:inline-block">shield_person</span>
+            <span class="truncate">Privasi</span>
+          </button>
+        </div>
+
+        <!-- TAB 1: SEARCH USERS -->
+        <section id="panel-social-search" class="flex flex-col gap-space-md">
+          <div class="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm flex flex-col gap-3">
+            <label for="social-search-input" class="font-label-md text-label-md text-primary font-bold uppercase tracking-wider">Cari Pengguna Lewat Username</label>
+            <div class="relative">
+              <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[20px]">alternate_email</span>
+              <input id="social-search-input" type="text" autocomplete="off" placeholder="Ketik @username atau nama teman..." class="w-full bg-surface-container-low text-on-surface font-body-md text-body-md placeholder:text-on-surface-variant pl-10 pr-10 py-3 rounded-xl outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-secondary-container transition-all" />
+              <button id="btn-clear-social-search" type="button" aria-label="Bersihkan pencarian" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-primary">
+                <span class="material-symbols-outlined text-[18px]">cancel</span>
+              </button>
+            </div>
+            <p class="font-body-sm text-body-sm text-on-surface-variant">
+              Hanya akun yang mengaktifkan penemuan profil yang muncul di hasil pencarian. Akun privat tidak menampilkan bio atau daftar teman sebelum permintaan mengikutimu disetujui.
+            </p>
+          </div>
+
+          <div id="social-search-results" class="flex flex-col gap-2.5">
+            <div class="bg-surface-container-lowest rounded-2xl p-space-xl text-center shadow-sm">
+              <div class="w-12 h-12 rounded-full bg-surface-container mx-auto flex items-center justify-center text-primary mb-2.5">
+                <span class="material-symbols-outlined text-[24px]">person_search</span>
+              </div>
+              <p class="font-headline-sm text-headline-sm text-primary font-bold">Temukan Teman di DuitKu</p>
+              <p class="font-body-sm text-body-sm text-on-surface-variant max-w-sm mx-auto mt-1">Ketik minimal 1 huruf atau angka pada kolom pencarian di atas untuk mencari `@username` pengguna lain.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: FOLLOW REQUESTS INBOX & OUTGOING -->
+        <section id="panel-social-requests" class="hidden flex-col gap-space-md">
+          <div class="bg-surface-container-lowest rounded-2xl p-space-md lg:p-space-lg shadow-sm flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="font-headline-sm text-headline-sm text-primary font-bold">Permintaan Masuk</h2>
+                <p class="font-body-sm text-body-sm text-on-surface-variant">Setujui siapa saja yang boleh mengikuti profil privatmu.</p>
+              </div>
+              <span id="incoming-req-count-pill" class="px-2.5 py-0.5 rounded-full bg-secondary-container text-primary font-label-sm text-label-sm font-bold shrink-0 whitespace-nowrap">0 Menunggu</span>
+            </div>
+            <div id="incoming-requests-list" class="flex flex-col gap-2.5"></div>
+          </div>
+
+          <div class="bg-surface-container-lowest rounded-2xl p-space-md lg:p-space-lg shadow-sm flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="font-headline-sm text-headline-sm text-primary font-bold">Permintaan Terkirim</h2>
+                <p class="font-body-sm text-body-sm text-on-surface-variant">Permintaan mengikuti yang masih menunggu persetujuan.</p>
+              </div>
+              <span id="outgoing-req-count-pill" class="px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm font-bold shrink-0 whitespace-nowrap">0 Terkirim</span>
+            </div>
+            <div id="outgoing-requests-list" class="flex flex-col gap-2.5"></div>
+          </div>
+        </section>
+
+        <!-- TAB 3: FOLLOWERS & FOLLOWING -->
+        <section id="panel-social-connections" class="hidden flex-col gap-space-md">
+          <div class="bg-surface-container-lowest rounded-2xl p-space-md lg:p-space-lg shadow-sm flex flex-col gap-space-md">
+            <div class="grid grid-cols-2 p-1 bg-surface-container-low rounded-xl gap-1">
+              <button type="button" data-conn-subtab="followers" class="conn-subtab-btn py-2 px-3 rounded-lg font-label-md text-label-md text-center justify-center bg-surface-container-lowest text-primary font-bold shadow-sm transition-all">
+                Pengikut Saya
+              </button>
+              <button type="button" data-conn-subtab="following" class="conn-subtab-btn py-2 px-3 rounded-lg font-label-md text-label-md text-center justify-center text-on-surface-variant hover:text-primary transition-all">
+                Yang Saya Ikuti
+              </button>
+            </div>
+            <div id="connections-list-wrap" class="flex flex-col gap-2.5"></div>
+          </div>
+        </section>
+
+        <!-- TAB 4: MY SOCIAL PROFILE, PRIVACY & BLOCKED USERS -->
+        <section id="panel-social-settings" class="hidden flex-col gap-space-md">
+          <!-- Social Identity Form -->
+          <form id="social-profile-form" class="bg-surface-container-lowest rounded-2xl p-space-md lg:p-space-lg shadow-sm flex flex-col gap-space-md" novalidate>
+            <div>
+              <h2 class="font-headline-sm text-headline-sm text-primary font-bold">Identitas &amp; Visibilitas Profil</h2>
+              <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Atur `@username` publik, bio singkat, dan visibilitas akun sosialmu.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-md">
+              <div class="flex flex-col" data-field-group>
+                <label for="input-social-username" class="font-label-md text-label-md text-primary font-bold mb-1.5">Username Publik</label>
+                <div data-field-box class="relative flex items-center bg-surface-container-low rounded-xl px-3.5 py-2.5 focus-within:ring-2 focus-within:ring-secondary-container">
+                  <span class="font-label-md text-label-md text-secondary font-bold pr-1">@</span>
+                  <input id="input-social-username" type="text" maxlength="28" autocomplete="off" placeholder="username_kamu" class="w-full bg-transparent font-body-md text-body-md text-on-surface focus:outline-none lowercase" />
+                </div>
+                <span class="font-label-sm text-label-sm text-outline mt-1">3–28 karakter (huruf kecil, angka, titik, atau garis bawah).</span>
+              </div>
+
+              <div class="flex flex-col" data-field-group>
+                <label for="input-social-displayname" class="font-label-md text-label-md text-primary font-bold mb-1.5">Nama Tampilan</label>
+                <input id="input-social-displayname" data-field-box type="text" maxlength="120" placeholder="Nama lengkap / panggilan" class="w-full bg-surface-container-low px-3.5 py-2.5 rounded-xl font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary-container" />
+              </div>
+            </div>
+
+            <div class="flex flex-col" data-field-group>
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="input-social-bio" class="font-label-md text-label-md text-primary font-bold">Bio Profil</label>
+                <span id="bio-char-counter" class="font-label-sm text-label-sm text-outline tabular-nums">0 / 240</span>
+              </div>
+              <textarea id="input-social-bio" data-field-box rows="2" maxlength="240" placeholder="Tulis bio singkat untuk profil sosialmu..." class="w-full bg-surface-container-low px-3.5 py-2.5 rounded-xl font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary-container resize-none"></textarea>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <label class="flex items-start justify-between gap-3 p-3 rounded-xl bg-surface-container-low cursor-pointer select-none">
+                <div>
+                  <span class="font-label-md text-label-md text-primary font-bold block">Akun Privat</span>
+                  <span class="font-body-sm text-body-sm text-on-surface-variant">Hanya pengikut yang disetujui yang dapat melihat bio, daftar teman, dan story privatmu.</span>
+                </div>
+                <input id="toggle-is-private" type="checkbox" checked class="mt-1 w-4 h-4 accent-[#163d32] rounded cursor-pointer shrink-0" />
+              </label>
+
+              <label class="flex items-start justify-between gap-3 p-3 rounded-xl bg-surface-container-low cursor-pointer select-none">
+                <div>
+                  <span class="font-label-md text-label-md text-primary font-bold block">Bisa Dicari via Username</span>
+                  <span class="font-body-sm text-body-sm text-on-surface-variant">Izinkan orang lain menemukan akunmu saat mengetik `@username` di pencarian.</span>
+                </div>
+                <input id="toggle-is-discoverable" type="checkbox" checked class="mt-1 w-4 h-4 accent-[#163d32] rounded cursor-pointer shrink-0" />
+              </label>
+            </div>
+
+            <div class="flex justify-end">
+              <button id="btn-save-social-profile" type="submit" class="px-5 py-2.5 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md font-bold flex items-center gap-1.5 shadow-sm transition-all">
+                <span class="material-symbols-outlined text-[18px]">save</span>
+                <span>Simpan Profil Sosial</span>
+              </button>
+            </div>
+          </form>
+
+          <!-- Chat & Presence Privacy Preferences (Foundation for Phases 2-3) -->
+          <form id="social-privacy-form" class="bg-surface-container-lowest rounded-2xl p-space-md lg:p-space-lg shadow-sm flex flex-col gap-space-md" novalidate>
+            <div>
+              <h2 class="font-headline-sm text-headline-sm text-primary font-bold">Privasi Pesan &amp; Kehadiran</h2>
+              <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Kontrol siapa yang boleh mengirim permintaan pesan dan indikator aktivitas yang ditampilkan.</p>
+            </div>
+
+            <div class="flex flex-col" data-field-group>
+              <label for="select-stranger-policy" class="font-label-md text-label-md text-primary font-bold mb-1.5">Siapa yang Boleh Mengirim Permintaan Chat?</label>
+              <div class="relative">
+                <select id="select-stranger-policy" data-field-box class="w-full appearance-none bg-surface-container-low text-primary font-label-md text-label-md font-semibold pl-3.5 pr-9 py-2.5 rounded-xl outline-none focus:ring-2 focus:ring-secondary-container">
+                  <option value="FOLLOWERS">Pengikut yang Disetujui (Rekomendasi Privasi)</option>
+                  <option value="MUTUAL_FOLLOWERS">Hanya Saling Mengikuti (Mutual Followers)</option>
+                  <option value="EVERYONE">Semua Pengguna (Maks. 3 Pesan Teks Permintaan)</option>
+                  <option value="NOBODY">Tidak Siapa Pun (Tutup Permintaan Baru)</option>
+                </select>
+                <span class="material-symbols-outlined pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]">expand_more</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <label class="flex items-center justify-between gap-2 p-3 rounded-xl bg-surface-container-low cursor-pointer select-none">
+                <span class="font-label-md text-label-md text-on-surface font-semibold">Izinkan Permintaan Chat Orang Baru</span>
+                <input id="toggle-allow-stranger-chat" type="checkbox" checked class="w-4 h-4 accent-[#163d32] rounded cursor-pointer shrink-0" />
+              </label>
+              <label class="flex items-center justify-between gap-2 p-3 rounded-xl bg-surface-container-low cursor-pointer select-none">
+                <span class="font-label-md text-label-md text-on-surface font-semibold">Izinkan Media dari Orang Baru</span>
+                <input id="toggle-allow-stranger-media" type="checkbox" class="w-4 h-4 accent-[#163d32] rounded cursor-pointer shrink-0" />
+              </label>
+              <label class="flex items-center justify-between gap-2 p-3 rounded-xl bg-surface-container-low cursor-pointer select-none">
+                <span class="font-label-md text-label-md text-on-surface font-semibold">Izinkan Undangan Grup</span>
+                <input id="toggle-allow-group-invites" type="checkbox" class="w-4 h-4 accent-[#163d32] rounded cursor-pointer shrink-0" />
+              </label>
+              <label class="flex items-center justify-between gap-2 p-3 rounded-xl bg-surface-container-low cursor-pointer select-none">
+                <span class="font-label-md text-label-md text-on-surface font-semibold">Tampilkan Tanda Dibaca</span>
+                <input id="toggle-show-read-receipts" type="checkbox" checked class="w-4 h-4 accent-[#163d32] rounded cursor-pointer shrink-0" />
+              </label>
+              <label class="flex items-center justify-between gap-2 p-3 rounded-xl bg-surface-container-low cursor-pointer select-none">
+                <span class="font-label-md text-label-md text-on-surface font-semibold">Tampilkan Status Online</span>
+                <input id="toggle-show-online-status" type="checkbox" class="w-4 h-4 accent-[#163d32] rounded cursor-pointer shrink-0" />
+              </label>
+              <label class="flex items-center justify-between gap-2 p-3 rounded-xl bg-surface-container-low cursor-pointer select-none">
+                <span class="font-label-md text-label-md text-on-surface font-semibold">Indikator Sedang Mengetik</span>
+                <input id="toggle-show-typing" type="checkbox" checked class="w-4 h-4 accent-[#163d32] rounded cursor-pointer shrink-0" />
+              </label>
+            </div>
+
+            <div class="flex justify-end">
+              <button id="btn-save-social-privacy" type="submit" class="px-5 py-2.5 rounded-xl bg-secondary-container hover:bg-secondary-fixed text-primary font-label-md text-label-md font-bold flex items-center gap-1.5 transition-all">
+                <span class="material-symbols-outlined text-[18px]">shield_lock</span>
+                <span>Simpan Pengaturan Privasi</span>
+              </button>
+            </div>
+          </form>
+
+          <!-- Blocked Users Card -->
+          <div class="bg-surface-container-lowest rounded-2xl p-space-md lg:p-space-lg shadow-sm flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="font-headline-sm text-headline-sm text-primary font-bold">Daftar Pengguna Diblokir</h2>
+                <p class="font-body-sm text-body-sm text-on-surface-variant">Akun yang diblokir tidak dapat mencari profilmu, mengirim permintaan mengikuti, atau menghubungimu.</p>
+              </div>
+              <span id="blocked-users-count-pill" class="px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm font-bold">0 Akun</span>
+            </div>
+            <div id="blocked-users-list" class="flex flex-col gap-2"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- User Profile Inspection Modal -->
+  <div id="modal-social-profile" data-modal class="fixed inset-0 z-[70] bg-primary/50 backdrop-blur-sm hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-surface-container-lowest rounded-t-2xl sm:rounded-2xl max-w-md w-full p-space-lg shadow-2xl flex flex-col gap-4 animate-modal-in">
+      <div class="flex items-center justify-between">
+        <span class="font-label-sm text-label-sm uppercase tracking-wider text-secondary font-bold">Profil Pengguna</span>
+        <button type="button" data-close-social-modal class="w-8 h-8 rounded-lg flex items-center justify-center text-outline hover:text-primary hover:bg-surface-container">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </div>
+
+      <div id="modal-profile-body" class="flex flex-col gap-3.5"></div>
+    </div>
+  </div>
+
+  <nav id="app-mobile-nav"></nav>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/core/duitku.js"></script>
+  <script src="assets/js/core/reminders.js"></script>
+  <script src="assets/js/pages/sosial.js"></script>
+</body>
+</html>

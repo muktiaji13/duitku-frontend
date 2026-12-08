@@ -33,7 +33,15 @@
     },
     transactions: [],
     budgets: [],
-    notifications: []
+    notifications: [],
+    socialSummary: {
+      publicUuid: "",
+      username: "",
+      verifiedRole: null,
+      systemRole: "USER",
+      isPrivate: true,
+      pendingFollowRequests: 0
+    }
   };
 
   let memoryState = null;
@@ -1005,6 +1013,102 @@
       return apiRequest("/api/app-release", { method: "GET" });
     },
 
+    social: {
+      async getMe() {
+        return apiRequest("/api/social/me", { method: "GET" });
+      },
+      async updateMe(payload) {
+        const res = await apiRequest("/api/social/me", {
+          method: "PUT",
+          body: JSON.stringify(payload || {})
+        });
+        if (res && res.state) broadcastStateUpdate(res.state);
+        return res;
+      },
+      async search(query, limit = 20) {
+        const q = encodeURIComponent(String(query || "").trim());
+        return apiRequest(`/api/social/search?q=${q}&limit=${limit}`, { method: "GET" });
+      },
+      async getProfile(identifier) {
+        return apiRequest(`/api/social/profiles/${encodeURIComponent(identifier)}`, { method: "GET" });
+      },
+      async getRequests() {
+        return apiRequest("/api/follow/requests", { method: "GET" });
+      },
+      async sendFollowRequest(targetUuid) {
+        return apiRequest("/api/follow/request", {
+          method: "POST",
+          body: JSON.stringify({ targetUuid })
+        });
+      },
+      async acceptRequest(followerUuid) {
+        const res = await apiRequest(`/api/follow/requests/${encodeURIComponent(followerUuid)}/accept`, {
+          method: "POST"
+        });
+        if (res && res.state) broadcastStateUpdate(res.state);
+        return res;
+      },
+      async rejectRequest(followerUuid) {
+        const res = await apiRequest(`/api/follow/requests/${encodeURIComponent(followerUuid)}/reject`, {
+          method: "POST"
+        });
+        if (res && res.state) broadcastStateUpdate(res.state);
+        return res;
+      },
+      async cancelRequest(targetUuid) {
+        return apiRequest(`/api/follow/request/${encodeURIComponent(targetUuid)}`, {
+          method: "DELETE"
+        });
+      },
+      async unfollow(targetUuid) {
+        return apiRequest(`/api/follow/following/${encodeURIComponent(targetUuid)}`, {
+          method: "DELETE"
+        });
+      },
+      async removeFollower(followerUuid) {
+        return apiRequest(`/api/follow/followers/${encodeURIComponent(followerUuid)}`, {
+          method: "DELETE"
+        });
+      },
+      async getFollowers(identifier, limit = 50) {
+        return apiRequest(`/api/follow/${encodeURIComponent(identifier)}/followers?limit=${limit}`, {
+          method: "GET"
+        });
+      },
+      async getFollowing(identifier, limit = 50) {
+        return apiRequest(`/api/follow/${encodeURIComponent(identifier)}/following?limit=${limit}`, {
+          method: "GET"
+        });
+      },
+      async getPrivacy() {
+        return apiRequest("/api/privacy", { method: "GET" });
+      },
+      async updatePrivacy(payload) {
+        const res = await apiRequest("/api/privacy", {
+          method: "PUT",
+          body: JSON.stringify(payload || {})
+        });
+        if (res && res.state) broadcastStateUpdate(res.state);
+        return res;
+      },
+      async getBlocks() {
+        return apiRequest("/api/blocks", { method: "GET" });
+      },
+      async block(targetUuid, reason = "") {
+        const res = await apiRequest("/api/blocks", {
+          method: "POST",
+          body: JSON.stringify({ targetUuid, reason })
+        });
+        if (res && res.state) broadcastStateUpdate(res.state);
+        return res;
+      },
+      async unblock(targetUuid) {
+        return apiRequest(`/api/blocks/${encodeURIComponent(targetUuid)}`, {
+          method: "DELETE"
+        });
+      }
+    },
+
     async changePassword(payload) {
       return apiRequest("/api/profile/password", {
         method: "PUT",
@@ -1544,6 +1648,17 @@
       .replace(/'/g, "&#39;");
   }
 
+  function renderVerifiedBadge(verifiedRole) {
+    const role = String(verifiedRole || "").trim().toUpperCase();
+    if (role === "SUPER_ADMIN" || role === "ADMIN") {
+      return `<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-primary-container text-secondary-container font-label-sm text-[10px] font-bold shrink-0" title="Identitas Resmi Terverifikasi"><span class="material-symbols-outlined text-[13px] icon-filled">verified</span><span>Resmi</span></span>`;
+    }
+    if (role === "MODERATOR") {
+      return `<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-secondary-container text-primary font-label-sm text-[10px] font-bold shrink-0" title="Moderator Terverifikasi"><span class="material-symbols-outlined text-[13px] icon-filled">verified_user</span><span>Moderator</span></span>`;
+    }
+    return "";
+  }
+
   /* =========================================================
    * SHARED APP SHELL (SIDEBAR, HEADER, BOTTOM NAV)
    * ========================================================= */
@@ -1606,11 +1721,14 @@
       : `<p class="font-semibold text-primary">Anggaran Terkendali</p>
          <p class="mt-0.5">Pemakaian total ${summary.budgetUsagePct}% dengan sisa kuota ${formatRupiah(summary.budgetRemaining)}.</p>`;
 
+    const pendingFollowCount = Math.max(0, Number(state.socialSummary?.pendingFollowRequests) || 0);
+
     const desktopNavItems = [
       { id: "dashboard", label: "Beranda", href: "index.html", icon: "grid_view" },
       { id: "transaksi", label: "Transaksi", href: "transaksi.html", icon: "receipt_long" },
       { id: "statistik", label: "Statistik & Analisis", href: "statistik.html", icon: "monitoring" },
       { id: "anggaran", label: "Anggaran", href: "anggaran.html", icon: "pie_chart" },
+      { id: "sosial", label: "Sosial & Teman", href: "sosial.html", icon: "group", badge: pendingFollowCount },
       { id: "pengaturan", label: "Pengaturan", href: "pengaturan.html", icon: "settings" }
     ];
 
@@ -1659,9 +1777,16 @@
                   ? "bg-secondary-container text-primary font-semibold"
                   : "text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface";
                 return `
-                <a href="${item.href}" ${isActive ? 'aria-current="page"' : ""} class="flex items-center gap-space-sm px-3.5 py-2.5 rounded-xl transition-all duration-150 ${cls}">
-                  <span class="material-symbols-outlined text-[20px]">${item.icon}</span>
-                  <span class="font-body-md text-body-md">${item.label}</span>
+                <a href="${item.href}" ${isActive ? 'aria-current="page"' : ""} class="flex items-center justify-between gap-space-sm px-3.5 py-2.5 rounded-xl transition-all duration-150 ${cls}">
+                  <span class="flex items-center gap-space-sm min-w-0">
+                    <span class="material-symbols-outlined text-[20px]">${item.icon}</span>
+                    <span class="font-body-md text-body-md truncate">${item.label}</span>
+                  </span>
+                  ${
+                    item.badge > 0
+                      ? `<span class="min-w-[20px] h-5 px-1.5 rounded-full bg-secondary text-on-secondary font-label-sm text-[11px] font-bold flex items-center justify-center">${item.badge}</span>`
+                      : ""
+                  }
                 </a>`;
               })
               .join("")}
@@ -1722,7 +1847,7 @@
           <div class="flex items-center gap-1.5">
             <span class="font-headline-sm text-headline-sm text-primary font-bold tracking-tight">DuitKu</span>
             <span class="text-outline-variant">•</span>
-            <span class="font-body-sm text-body-sm text-on-surface-variant truncate max-w-[125px]">${escapeHtml(pageTitle)}</span>
+            <span class="font-body-sm text-body-sm text-on-surface-variant truncate max-w-[100px] sm:max-w-[160px]">${escapeHtml(pageTitle)}</span>
           </div>
         </div>
         <div class="hidden lg:flex items-center gap-space-md flex-1 max-w-md">
@@ -1739,6 +1864,18 @@
           <a href="tambah-transaksi.html" class="hidden sm:flex items-center gap-space-xs bg-secondary-container text-primary font-label-md text-label-md py-2 px-space-md rounded-lg hover:bg-secondary-fixed transition-colors duration-150">
             <span class="material-symbols-outlined text-[18px]">post_add</span>
             <span>Tambah Catatan</span>
+          </a>
+          <a href="sosial.html" id="header-social-btn" title="Sosial &amp; Teman" aria-label="Sosial &amp; Teman" class="w-10 h-10 rounded-lg ${
+            activePage === "sosial"
+              ? "bg-primary-container text-secondary-container shadow-sm"
+              : "bg-surface-container-lowest text-on-surface-variant hover:text-primary hover:bg-surface-container"
+          } flex items-center justify-center transition-all relative">
+            <span class="material-symbols-outlined text-[20px] ${activePage === "sosial" ? "icon-filled" : ""}">group</span>
+            ${
+              pendingFollowCount > 0
+                ? `<span id="header-social-badge" class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-secondary text-on-secondary font-label-sm text-[10px] font-bold flex items-center justify-center">${pendingFollowCount}</span>`
+                : ""
+            }
           </a>
           <div class="relative">
             <button id="notif-toggle-btn" aria-label="Notifikasi" class="w-10 h-10 rounded-lg bg-surface-container-lowest flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all relative" type="button">
@@ -2225,6 +2362,7 @@
     getCategoryIcon,
     safeIconName,
     escapeHtml,
+    renderVerifiedBadge,
     showToast,
     playNotificationSound,
     ensureDevicePushRegistered,

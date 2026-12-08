@@ -185,7 +185,8 @@
       if (!q) return true;
       return (
         String(u.name || "").toLowerCase().includes(q) ||
-        String(u.email || "").toLowerCase().includes(q)
+        String(u.email || "").toLowerCase().includes(q) ||
+        String(u.username || "").toLowerCase().includes(q)
       );
     });
 
@@ -203,6 +204,17 @@
       return;
     }
 
+    const roleSelectHtml = (u) => {
+      const cur = u.systemRole || "USER";
+      return `
+        <select data-change-system-role="${u.id}" aria-label="Peran verifikasi sosial" class="bg-surface-container-low text-primary font-label-sm text-label-sm font-bold px-2 py-1 rounded-lg outline-none border border-outline-variant/30">
+          <option value="USER" ${cur === "USER" ? "selected" : ""}>USER</option>
+          <option value="MODERATOR" ${cur === "MODERATOR" ? "selected" : ""}>MODERATOR ✓</option>
+          <option value="ADMIN" ${cur === "ADMIN" ? "selected" : ""}>ADMIN ✓</option>
+          <option value="SUPER_ADMIN" ${cur === "SUPER_ADMIN" ? "selected" : ""}>SUPER_ADMIN ✓</option>
+        </select>`;
+    };
+
     if (tbody) {
       tbody.innerHTML = list
         .map((u) => {
@@ -217,7 +229,9 @@
           return `
             <tr class="hover:bg-surface-container-low/60 transition-colors">
               <td class="py-3 px-3">
-                <p class="font-semibold text-primary">${esc(u.name)}</p>
+                <p class="font-semibold text-primary">${esc(u.name)} ${
+            u.username ? `<span class="text-[11px] font-bold text-secondary">@${esc(u.username)}</span>` : ""
+          }</p>
                 <p class="text-[12px] text-on-surface-variant">${esc(u.email)}</p>
               </td>
               <td class="py-3 px-3">${providerBadge}</td>
@@ -232,9 +246,12 @@
                 </span>
               </td>
               <td class="py-3 px-3 text-right">
-                <button type="button" data-quick-notif-user="${u.id}" class="px-3 py-1.5 rounded-lg bg-secondary-container hover:bg-secondary-fixed text-primary font-label-sm text-label-sm font-bold transition-colors">
-                  Kirim Notif
-                </button>
+                <div class="inline-flex items-center gap-1.5 justify-end">
+                  ${roleSelectHtml(u)}
+                  <button type="button" data-quick-notif-user="${u.id}" class="px-3 py-1.5 rounded-lg bg-secondary-container hover:bg-secondary-fixed text-primary font-label-sm text-label-sm font-bold transition-colors">
+                    Kirim Notif
+                  </button>
+                </div>
               </td>
             </tr>`;
         })
@@ -248,7 +265,9 @@
           <div class="p-space-md rounded-xl bg-surface-container-low flex flex-col gap-2">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
-                <p class="font-label-md text-label-md text-primary font-bold truncate">${esc(u.name)}</p>
+                <p class="font-label-md text-label-md text-primary font-bold truncate">${esc(u.name)} ${
+            u.username ? `<span class="text-secondary">@${esc(u.username)}</span>` : ""
+          }</p>
                 <p class="font-body-sm text-body-sm text-on-surface-variant truncate">${esc(u.email)}</p>
               </div>
               <button type="button" data-quick-notif-user="${u.id}" class="shrink-0 px-2.5 py-1 rounded-lg bg-secondary-container text-primary font-label-sm text-label-sm font-bold">
@@ -257,14 +276,31 @@
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 text-[12px] text-on-surface-variant pt-1 border-t border-surface-container">
               <span>${u.txRecordCount} catatan • ${u.budgetRecordCount} anggaran</span>
-              <span class="inline-flex items-center gap-1 font-medium">
-                <span class="material-symbols-outlined text-[14px]">lock</span> Nominal Aman
-              </span>
+              ${roleSelectHtml(u)}
             </div>
           </div>`
         )
         .join("");
     }
+
+    document.querySelectorAll("[data-change-system-role]").forEach((sel) => {
+      sel.addEventListener("change", async () => {
+        const uid = sel.getAttribute("data-change-system-role");
+        const nextRole = sel.value;
+        try {
+          const res = await adminApi(`/api/admin/users/${uid}/role`, {
+            method: "PUT",
+            body: JSON.stringify({ systemRole: nextRole })
+          });
+          const target = cachedUsers.find((u) => String(u.id) === String(uid));
+          if (target) target.systemRole = nextRole;
+          DuitKu.showToast(res.message || "Peran verifikasi diperbarui!", "success");
+        } catch (err) {
+          DuitKu.showToast(err.message || "Gagal memperbarui peran verifikasi.", "error");
+          await loadAllAdminData(false);
+        }
+      });
+    });
 
     document.querySelectorAll("[data-quick-notif-user]").forEach((btn) => {
       btn.addEventListener("click", () => {
