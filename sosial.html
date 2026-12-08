@@ -50,6 +50,30 @@
           </a>
         </div>
 
+        <!-- Phases 5 & 6: 24h Ephemeral Story Ring Bar & Expense Recap Card Launcher -->
+        <section id="story-rings-section" class="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[18px] text-secondary">auto_stories</span>
+              <h2 class="font-label-md text-label-md text-primary font-bold uppercase tracking-wider">Story 24 Jam &amp; Kartu Rekap</h2>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-quick-recap-card" type="button" class="px-2.5 py-1.5 rounded-xl bg-secondary-container/75 hover:bg-secondary-container text-primary font-label-sm text-[11px] font-bold inline-flex items-center gap-1 transition-colors">
+                <span class="material-symbols-outlined text-[15px]">insights</span>
+                <span>Kartu Rekap WA</span>
+              </button>
+              <button id="btn-open-story-creator" type="button" class="px-2.5 py-1.5 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-label-sm text-[11px] font-bold inline-flex items-center gap-1 transition-colors">
+                <span class="material-symbols-outlined text-[15px]">add_circle</span>
+                <span>Buat Story</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="story-rings-list" class="flex items-center gap-3 overflow-x-auto pb-1">
+            <!-- Populated dynamically by sosial.js -->
+          </div>
+        </section>
+
         <!-- My Social Identity Summary Card -->
         <section class="relative overflow-hidden rounded-2xl bg-primary-container text-on-primary p-space-md lg:p-space-lg shadow-md">
           <div class="absolute -right-12 -top-12 w-48 h-48 rounded-full bg-secondary-container/15 blur-2xl pointer-events-none"></div>
@@ -346,6 +370,7 @@
       <form id="social-report-form" class="flex flex-col gap-3" novalidate>
         <input id="social-report-target-uuid" type="hidden" />
         <input id="social-report-target-type" type="hidden" value="PROFILE" />
+        <input id="social-report-target-ref-uuid" type="hidden" value="" />
 
         <div class="flex flex-col">
           <label for="social-report-category" class="font-label-sm text-label-sm text-primary font-bold mb-1">Kategori Pelanggaran</label>
@@ -373,10 +398,165 @@
     </div>
   </div>
 
+  <!-- Phases 5 & 6: Story & Financial Expense Recap Creator Studio Modal -->
+  <div id="modal-story-creator" data-modal class="fixed inset-0 z-[75] bg-primary/60 backdrop-blur-sm hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-surface-container-lowest rounded-t-2xl sm:rounded-2xl max-w-2xl w-full max-h-[92vh] overflow-y-auto p-space-md sm:p-space-lg shadow-2xl flex flex-col gap-3.5 animate-modal-in">
+      <div class="flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-1.5 text-primary">
+          <span class="material-symbols-outlined text-[20px] text-secondary">auto_awesome</span>
+          <span class="font-label-md text-label-md font-bold uppercase tracking-wider">Studio Kartu &amp; Story 24 Jam</span>
+        </div>
+        <button type="button" data-close-story-creator class="w-8 h-8 rounded-lg flex items-center justify-center text-outline hover:text-primary hover:bg-surface-container">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </div>
+
+      <!-- 8 Template Chips -->
+      <div id="story-template-chips" class="flex items-center gap-1.5 overflow-x-auto py-1 shrink-0">
+        <button type="button" data-story-tpl="EXPENSE_RECAP" class="story-tpl-chip px-3 py-1.5 rounded-xl bg-primary-container text-on-primary font-label-sm text-[11px] font-bold shrink-0">Rekap Pengeluaran</button>
+        <button type="button" data-story-tpl="QUOTE" class="story-tpl-chip px-3 py-1.5 rounded-xl bg-surface-container-low text-on-surface-variant font-label-sm text-[11px] font-bold shrink-0">Kutipan</button>
+        <button type="button" data-story-tpl="TEXT_STATUS" class="story-tpl-chip px-3 py-1.5 rounded-xl bg-surface-container-low text-on-surface-variant font-label-sm text-[11px] font-bold shrink-0">Status Teks</button>
+        <button type="button" data-story-tpl="DAILY_ACTIVITY" class="story-tpl-chip px-3 py-1.5 rounded-xl bg-surface-container-low text-on-surface-variant font-label-sm text-[11px] font-bold shrink-0">Aktivitas</button>
+        <button type="button" data-story-tpl="MUSIC_CARD" class="story-tpl-chip px-3 py-1.5 rounded-xl bg-surface-container-low text-on-surface-variant font-label-sm text-[11px] font-bold shrink-0">Kartu Musik</button>
+        <button type="button" data-story-tpl="PROFILE_CARD" class="story-tpl-chip px-3 py-1.5 rounded-xl bg-surface-container-low text-on-surface-variant font-label-sm text-[11px] font-bold shrink-0">Kartu Profil</button>
+        <button type="button" data-story-tpl="ANNOUNCEMENT" class="story-tpl-chip px-3 py-1.5 rounded-xl bg-surface-container-low text-on-surface-variant font-label-sm text-[11px] font-bold shrink-0">Pengumuman</button>
+        <button type="button" data-story-tpl="PHOTO_STORY" class="story-tpl-chip px-3 py-1.5 rounded-xl bg-surface-container-low text-on-surface-variant font-label-sm text-[11px] font-bold shrink-0">Story Foto</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start">
+        <!-- Live 9:16 HD Canvas Preview -->
+        <div class="sm:col-span-5 flex flex-col items-center gap-2">
+          <div class="w-40 sm:w-48 aspect-[9/16] rounded-2xl overflow-hidden shadow-lg border border-outline-variant/30 bg-primary-container">
+            <canvas id="story-creator-canvas" width="1080" height="1920" class="w-full h-full object-cover block"></canvas>
+          </div>
+          <!-- 6 Theme Swatches -->
+          <div id="story-theme-swatches" class="flex items-center justify-center gap-2 pt-0.5">
+            <button type="button" data-story-theme="emerald_mint" title="Zamrud DuitKu" class="story-theme-btn w-6 h-6 rounded-full bg-[#163d32] ring-2 ring-offset-2 ring-secondary"></button>
+            <button type="button" data-story-theme="midnight_gold" title="Malam Emas" class="story-theme-btn w-6 h-6 rounded-full bg-[#111827]"></button>
+            <button type="button" data-story-theme="ocean_breeze" title="Samudra Biru" class="story-theme-btn w-6 h-6 rounded-full bg-[#0369a1]"></button>
+            <button type="button" data-story-theme="sunset_coral" title="Senja Koral" class="story-theme-btn w-6 h-6 rounded-full bg-[#c2410c]"></button>
+            <button type="button" data-story-theme="royal_violet" title="Ungu Royal" class="story-theme-btn w-6 h-6 rounded-full bg-[#6d28d9]"></button>
+            <button type="button" data-story-theme="slate_minimal" title="Minimalis Terang" class="story-theme-btn w-6 h-6 rounded-full bg-[#cbd5e1] border border-outline-variant"></button>
+          </div>
+        </div>
+
+        <!-- Template Input Controls -->
+        <div class="sm:col-span-7 flex flex-col gap-2.5">
+          <!-- Dynamic Fields Container -->
+          <div id="story-dynamic-fields" class="flex flex-col gap-2.5"></div>
+
+          <input id="story-photo-file-input" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" />
+
+          <!-- Visibility Selector -->
+          <div class="flex flex-col">
+            <label for="story-visibility-select" class="font-label-sm text-[11px] text-primary font-bold mb-1">Visibilitas Story (Otomatis Hilang 24 Jam)</label>
+            <select id="story-visibility-select" class="w-full bg-surface-container-low text-primary font-label-sm text-label-sm font-bold px-3 py-2 rounded-xl outline-none focus:ring-2 focus:ring-secondary-container">
+              <option value="FOLLOWERS" selected>Pengikut Disetujui (Privat Teman)</option>
+              <option value="PRIVATE">Hanya Saya (Arsip Pribadi)</option>
+              <option id="opt-story-vis-public" value="PUBLIC">Publik (Semua Pengguna DuitKu)</option>
+            </select>
+            <p id="story-visibility-hint" class="font-body-sm text-[11px] text-on-surface-variant mt-1">
+              Data keuangan asli tidak pernah dibagikan otomatis; hanya kartu di sebelah kiri yang ditampilkan.
+            </p>
+          </div>
+
+          <!-- Action Buttons: Direct WhatsApp Share, Save PNG, & Post 24h Story -->
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button id="btn-creator-share-wa" type="button" class="py-2.5 px-3 rounded-xl bg-[#16a34a] hover:bg-[#15803d] text-white font-label-sm text-label-sm font-bold inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors">
+              <span class="material-symbols-outlined text-[17px]">share</span>
+              <span>Share WhatsApp</span>
+            </button>
+            <button id="btn-creator-download-png" type="button" class="py-2.5 px-3 rounded-xl bg-surface-container hover:bg-surface-container-high text-primary font-label-sm text-label-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors">
+              <span class="material-symbols-outlined text-[17px]">download</span>
+              <span>Simpan Kartu</span>
+            </button>
+          </div>
+          <button id="btn-submit-post-story" type="button" class="w-full py-2.5 px-4 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md font-bold inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors">
+            <span class="material-symbols-outlined text-[18px]">send</span>
+            <span>Posting ke Story DuitKu (24 Jam)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fullscreen Story Viewer Modal -->
+  <div id="modal-story-viewer" data-modal class="fixed inset-0 z-[85] bg-black/95 backdrop-blur-md hidden flex-col justify-between p-3 sm:p-5">
+    <!-- Top Progress Bars & Author Info -->
+    <div class="w-full max-w-md mx-auto flex flex-col gap-2.5">
+      <div id="story-viewer-progress-bars" class="flex items-center gap-1 w-full"></div>
+      <div class="flex items-center justify-between gap-2 text-white">
+        <div class="flex items-center gap-2 min-w-0">
+          <div id="story-viewer-avatar" class="w-9 h-9 rounded-full bg-primary-container text-secondary-container flex items-center justify-center overflow-hidden shrink-0"></div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1">
+              <span id="story-viewer-author-name" class="font-label-md text-label-md font-bold truncate"></span>
+              <span id="story-viewer-verified"></span>
+            </div>
+            <span id="story-viewer-meta" class="font-label-sm text-[11px] text-white/75 block truncate"></span>
+          </div>
+        </div>
+        <button type="button" data-close-story-viewer aria-label="Tutup Story" class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 text-white flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Center 9:16 Rendered Canvas + Prev/Next Tap Zones -->
+    <div class="flex-1 flex items-center justify-center my-2 relative w-full max-w-md mx-auto overflow-hidden">
+      <div class="h-full max-h-[72vh] aspect-[9/16] rounded-2xl overflow-hidden shadow-2xl relative bg-primary-container">
+        <canvas id="story-viewer-canvas" width="1080" height="1920" class="w-full h-full object-contain block"></canvas>
+        <button id="btn-story-prev" type="button" aria-label="Story Sebelumnya" class="absolute inset-y-0 left-0 w-1/3 bg-transparent focus:outline-none"></button>
+        <button id="btn-story-next" type="button" aria-label="Story Berikutnya" class="absolute inset-y-0 right-0 w-1/3 bg-transparent focus:outline-none"></button>
+      </div>
+
+      <!-- Author Viewers Drawer Overlay -->
+      <div id="story-viewers-drawer" class="hidden absolute inset-x-0 bottom-0 bg-surface-container-lowest rounded-2xl p-4 shadow-2xl max-h-64 overflow-y-auto flex-col gap-2 z-20">
+        <div class="flex items-center justify-between">
+          <span id="story-viewers-drawer-title" class="font-label-md text-label-md text-primary font-bold">Penonton Story</span>
+          <button id="btn-close-viewers-drawer" type="button" class="text-outline hover:text-primary">
+            <span class="material-symbols-outlined text-[18px]">close</span>
+          </button>
+        </div>
+        <div id="story-viewers-list" class="flex flex-col gap-2"></div>
+      </div>
+    </div>
+
+    <!-- Bottom Story Actions -->
+    <div class="w-full max-w-md mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-1.5">
+        <button id="btn-viewer-share-wa" type="button" class="px-3 py-2 rounded-xl bg-[#16a34a] hover:bg-[#15803d] text-white font-label-sm text-label-sm font-bold inline-flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[16px]">share</span>
+          <span>WhatsApp</span>
+        </button>
+        <button id="btn-viewer-download-png" type="button" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-label-sm text-label-sm font-bold inline-flex items-center gap-1">
+          <span class="material-symbols-outlined text-[16px]">download</span>
+          <span>Simpan</span>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <button id="btn-viewer-open-views" type="button" class="hidden px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-label-sm text-label-sm font-bold items-center gap-1">
+          <span class="material-symbols-outlined text-[16px]">visibility</span>
+          <span id="story-viewer-views-count">0</span>
+        </button>
+        <button id="btn-viewer-delete-story" type="button" class="hidden px-3 py-2 rounded-xl bg-error/85 hover:bg-error text-white font-label-sm text-label-sm font-bold items-center gap-1">
+          <span class="material-symbols-outlined text-[16px]">delete</span>
+          <span>Hapus</span>
+        </button>
+        <button id="btn-viewer-report-story" type="button" class="hidden px-3 py-2 rounded-xl bg-white/15 hover:bg-error text-white font-label-sm text-label-sm font-bold items-center gap-1">
+          <span class="material-symbols-outlined text-[16px]">flag</span>
+          <span>Laporkan</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <nav id="app-mobile-nav"></nav>
 
   <script src="assets/js/config.js"></script>
   <script src="assets/js/core/duitku.js"></script>
+  <script src="assets/js/core/story-canvas.js"></script>
   <script src="assets/js/core/reminders.js"></script>
   <script src="assets/js/pages/sosial.js"></script>
 </body>

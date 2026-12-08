@@ -1263,6 +1263,44 @@
       }
     },
 
+    stories: {
+      async getFeed() {
+        return apiRequest("/api/stories/feed", { method: "GET" });
+      },
+      async getUserStories(identifier) {
+        return apiRequest(`/api/stories/user/${encodeURIComponent(identifier)}`, {
+          method: "GET"
+        });
+      },
+      async createMediaUploadIntent(payload) {
+        return apiRequest("/api/stories/media/upload-intent", {
+          method: "POST",
+          body: JSON.stringify(payload || {})
+        });
+      },
+      async create(payload) {
+        return apiRequest("/api/stories", {
+          method: "POST",
+          body: JSON.stringify(payload || {})
+        });
+      },
+      async markViewed(storyUuid) {
+        return apiRequest(`/api/stories/${encodeURIComponent(storyUuid)}/view`, {
+          method: "POST"
+        });
+      },
+      async getViewers(storyUuid) {
+        return apiRequest(`/api/stories/${encodeURIComponent(storyUuid)}/viewers`, {
+          method: "GET"
+        });
+      },
+      async remove(storyUuid) {
+        return apiRequest(`/api/stories/${encodeURIComponent(storyUuid)}`, {
+          method: "DELETE"
+        });
+      }
+    },
+
     async changePassword(payload) {
       return apiRequest("/api/profile/password", {
         method: "PUT",

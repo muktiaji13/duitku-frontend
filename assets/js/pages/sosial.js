@@ -5,6 +5,40 @@
   let searchTimer = null;
   let inspectedUuid = null;
 
+  // Phases 5 & 6: Story & Expense Recap Studio State
+  let storyRings = [];
+  let creatorState = {
+    templateType: "EXPENSE_RECAP",
+    themeKey: "emerald_mint",
+    recapPeriod: "TODAY",
+    recapDisplayMode: "FULL",
+    recapCaption: "",
+    quoteText: "Jangan menabung apa yang tersisa setelah belanja, tapi belanjakan apa yang tersisa setelah menabung.",
+    quoteAuthor: "Warren Buffett",
+    quoteCaption: "",
+    statusHeadline: "CATATAN HARI INI",
+    statusBody: "Disiplin catat pengeluaran kecil setiap hari biar akhir bulan tetap tenang!",
+    activityIcon: "bolt",
+    activityTitle: "Evaluasi Anggaran Mingguan",
+    activityNote: "Cek pos pengeluaran makan & transportasi minggu ini.",
+    activityLocation: "Jakarta • Malam Ini",
+    musicTrack: "Hati-Hati di Jalan",
+    musicArtist: "Tulus",
+    musicMood: "Teman Fokus Malam",
+    musicLyric: "Perjalanan membawamu bertemu denganku...",
+    profileInvite: "Yuk saling terhubung di Jejaring Privat & Chat E2EE DuitKu!",
+    announceBadge: "PENGUMUMAN",
+    announceTitle: "Target Tabungan Bulan Ini Tercapai!",
+    announceBody: "Konsisten menyisihkan 20% pemasukan di awal bulan terbukti efektif menjaga arus kas.",
+    announceFooter: "#DisiplinFinansial",
+    photoHeadline: "",
+    photoCaption: "",
+    stagedPhoto: null // { bytes, blob, previewUrl, mimeType, byteLength }
+  };
+  let activeViewerRingIdx = -1;
+  let activeViewerStoryIdx = 0;
+  let storyAutoTimer = null;
+
   function renderAvatarHtml(avatarUrl, displayName, sizeCls = "w-11 h-11", iconSize = "text-[22px]") {
     const esc = DuitKu.escapeHtml;
     if (avatarUrl) {
@@ -528,10 +562,627 @@
     inspectedUuid = null;
   }
 
+  /* ========================================================================
+   * Phases 5 & 6: Story Ring Bar, 8-Template Creator Studio, & Viewer
+   * ======================================================================== */
+  function formatRelativeStoryAge(isoStr) {
+    if (!isoStr) return "Baru saja";
+    const diffMin = Math.max(0, Math.floor((Date.now() - new Date(isoStr).getTime()) / 60000));
+    if (diffMin < 1) return "Baru saja";
+    if (diffMin < 60) return `${diffMin} mnt lalu`;
+    const hrs = Math.floor(diffMin / 60);
+    return `${hrs} jam lalu`;
+  }
+
+  async function loadStoriesFeed() {
+    try {
+      const res = await DuitKu.api.stories.getFeed();
+      storyRings = Array.isArray(res.rings) ? res.rings : [];
+      renderStoryRingsBar();
+    } catch (_) {
+      storyRings = [];
+      renderStoryRingsBar();
+    }
+  }
+
+  function renderStoryRingsBar() {
+    const wrap = document.getElementById("story-rings-list");
+    if (!wrap) return;
+    const esc = DuitKu.escapeHtml;
+    const meProfile = myBundle?.profile || {};
+    const myRingIdx = storyRings.findIndex((r) => r.isMe);
+    const myRing = myRingIdx >= 0 ? storyRings[myRingIdx] : null;
+
+    const createCardHtml = `
+      <button type="button" data-open-creator-default class="flex flex-col items-center gap-1.5 w-16 shrink-0 group text-center">
+        <div class="w-14 h-14 rounded-full p-0.5 bg-gradient-to-tr from-primary-container to-secondary relative flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+          <div class="w-full h-full rounded-full bg-surface-container-lowest flex items-center justify-center text-primary">
+            <span class="material-symbols-outlined text-[24px]">add</span>
+          </div>
+        </div>
+        <span class="font-label-sm text-[11px] text-primary font-bold truncate w-full">Buat Baru</span>
+      </button>`;
+
+    const myStoryRingHtml = myRing
+      ? `
+      <button type="button" data-open-story-ring="${myRingIdx}" class="flex flex-col items-center gap-1.5 w-16 shrink-0 group text-center">
+        <div class="w-14 h-14 rounded-full p-0.5 bg-gradient-to-tr from-secondary to-[#34d399] flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+          <div class="w-full h-full rounded-full border-2 border-surface-container-lowest overflow-hidden bg-primary-container text-secondary-container flex items-center justify-center">
+            ${
+              meProfile.avatarUrl
+                ? `<img src="${esc(meProfile.avatarUrl)}" alt="Story Saya" referrerpolicy="no-referrer" class="w-full h-full object-cover" />`
+                : `<span class="material-symbols-outlined text-[22px]">person</span>`
+            }
+          </div>
+        </div>
+        <span class="font-label-sm text-[11px] text-secondary font-bold truncate w-full">Story Saya (${myRing.stories.length})</span>
+      </button>`
+      : "";
+
+    const peerRingsHtml = storyRings
+      .map((ring, idx) => {
+        if (ring.isMe) return "";
+        const ringBorderCls = ring.hasUnviewed
+          ? "bg-gradient-to-tr from-[#163d32] via-secondary to-[#34d399]"
+          : "bg-outline-variant/60";
+        return `
+          <button type="button" data-open-story-ring="${idx}" class="flex flex-col items-center gap-1.5 w-16 shrink-0 group text-center">
+            <div class="w-14 h-14 rounded-full p-0.5 ${ringBorderCls} flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+              <div class="w-full h-full rounded-full border-2 border-surface-container-lowest overflow-hidden bg-primary-container text-secondary-container flex items-center justify-center">
+                ${
+                  ring.author.avatarUrl
+                    ? `<img src="${esc(ring.author.avatarUrl)}" alt="${esc(ring.author.displayName)}" referrerpolicy="no-referrer" class="w-full h-full object-cover" />`
+                    : `<span class="material-symbols-outlined text-[22px]">person</span>`
+                }
+              </div>
+            </div>
+            <span class="font-label-sm text-[11px] ${
+              ring.hasUnviewed ? "text-primary font-bold" : "text-on-surface-variant font-medium"
+            } truncate w-full">@${esc(ring.author.username)}</span>
+          </button>`;
+      })
+      .join("");
+
+    const emptyHintHtml =
+      !myRing && storyRings.length === 0
+        ? `<div class="py-2 px-2 font-body-sm text-[12px] text-on-surface-variant">
+             Belum ada Story aktif dalam 24 jam terakhir. Buat Kartu Rekap Pengeluaran atau Kutipan lalu bagikan ke teman atau WhatsApp!
+           </div>`
+        : "";
+
+    wrap.innerHTML = `${createCardHtml}${myStoryRingHtml}${peerRingsHtml}${emptyHintHtml}`;
+  }
+
+  function buildCurrentCreatorStorySpec() {
+    const p = myBundle?.profile || {};
+    const st = DuitKu.loadState();
+    const txs = Array.isArray(st?.transactions) ? st.transactions : [];
+    const tpl = creatorState.templateType;
+    let payload = {};
+
+    if (tpl === "EXPENSE_RECAP") {
+      const recap = DuitKuStoryEngine.computeExpenseRecap(
+        txs,
+        creatorState.recapPeriod,
+        creatorState.recapDisplayMode
+      );
+      payload = {
+        periodKey: recap.periodKey,
+        periodLabel: recap.periodLabel,
+        displayMode: recap.displayMode,
+        totalDisplay: recap.totalDisplay,
+        txCount: recap.txCount,
+        topCategories: recap.topCategories,
+        caption: creatorState.recapCaption
+      };
+    } else if (tpl === "QUOTE") {
+      payload = {
+        quoteText: creatorState.quoteText,
+        authorName: creatorState.quoteAuthor,
+        caption: creatorState.quoteCaption
+      };
+    } else if (tpl === "TEXT_STATUS") {
+      payload = {
+        headline: creatorState.statusHeadline,
+        bodyText: creatorState.statusBody
+      };
+    } else if (tpl === "DAILY_ACTIVITY") {
+      payload = {
+        activityIcon: creatorState.activityIcon,
+        activityTitle: creatorState.activityTitle,
+        activityNote: creatorState.activityNote,
+        locationOrTime: creatorState.activityLocation
+      };
+    } else if (tpl === "MUSIC_CARD") {
+      payload = {
+        trackTitle: creatorState.musicTrack,
+        artistName: creatorState.musicArtist,
+        moodTag: creatorState.musicMood,
+        lyricSnippet: creatorState.musicLyric
+      };
+    } else if (tpl === "PROFILE_CARD") {
+      payload = {
+        username: p.username || "pengguna",
+        displayName: p.displayName || "Pengguna DuitKu",
+        verifiedRole: p.verifiedRole || null,
+        bio: p.bio || "",
+        inviteText: creatorState.profileInvite
+      };
+    } else if (tpl === "ANNOUNCEMENT") {
+      payload = {
+        badgeLabel: creatorState.announceBadge,
+        title: creatorState.announceTitle,
+        bodyText: creatorState.announceBody,
+        footerNote: creatorState.announceFooter
+      };
+    } else if (tpl === "PHOTO_STORY") {
+      payload = {
+        headline: creatorState.photoHeadline,
+        caption: creatorState.photoCaption
+      };
+    }
+
+    return {
+      templateType: tpl,
+      themeKey: creatorState.themeKey,
+      payload,
+      localPhotoPreviewUrl: creatorState.stagedPhoto?.previewUrl || null,
+      author: {
+        username: p.username || "pengguna",
+        displayName: p.displayName || "Pengguna DuitKu",
+        avatarUrl: p.avatarUrl || "",
+        verifiedRole: p.verifiedRole || null
+      }
+    };
+  }
+
+  async function refreshCreatorCanvasPreview() {
+    const canvas = document.getElementById("story-creator-canvas");
+    if (!canvas || !window.DuitKuStoryEngine) return;
+    const spec = buildCurrentCreatorStorySpec();
+    await DuitKuStoryEngine.renderStoryToCanvas(canvas, spec);
+  }
+
+  function renderCreatorDynamicFields() {
+    const box = document.getElementById("story-dynamic-fields");
+    if (!box) return;
+    const esc = DuitKu.escapeHtml;
+    const tpl = creatorState.templateType;
+
+    document.querySelectorAll(".story-tpl-chip").forEach((btn) => {
+      const act = btn.getAttribute("data-story-tpl") === tpl;
+      btn.className = act
+        ? "story-tpl-chip px-3 py-1.5 rounded-xl bg-primary-container text-on-primary font-label-sm text-[11px] font-bold shrink-0 shadow-sm"
+        : "story-tpl-chip px-3 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface-variant font-label-sm text-[11px] font-bold shrink-0";
+    });
+
+    document.querySelectorAll(".story-theme-btn").forEach((btn) => {
+      const act = btn.getAttribute("data-story-theme") === creatorState.themeKey;
+      btn.classList.toggle("ring-2", act);
+      btn.classList.toggle("ring-offset-2", act);
+      btn.classList.toggle("ring-secondary", act);
+    });
+
+    if (tpl === "EXPENSE_RECAP") {
+      const periods = [
+        ["TODAY", "Hari Ini"],
+        ["YESTERDAY", "Kemarin"],
+        ["LAST_WEEK", "Minggu Kemarin"],
+        ["LAST_MONTH", "Bulan Kemarin"]
+      ];
+      box.innerHTML = `
+        <div class="flex flex-col gap-1.5">
+          <span class="font-label-sm text-[11px] text-primary font-bold">Pilih Periode Rekap Pengeluaran</span>
+          <div class="grid grid-cols-2 gap-1.5">
+            ${periods
+              .map(
+                ([k, lbl]) => `
+                <button type="button" data-recap-period="${k}" class="py-2 px-2.5 rounded-xl font-label-sm text-[11px] font-bold text-center transition-colors ${
+                  creatorState.recapPeriod === k
+                    ? "bg-secondary-container text-primary ring-1 ring-secondary/40"
+                    : "bg-surface-container-low text-on-surface-variant hover:text-primary"
+                }">${lbl}</button>`
+              )
+              .join("")}
+          </div>
+        </div>
+        <div class="flex flex-col">
+          <label for="inp-recap-mode" class="font-label-sm text-[11px] text-primary font-bold mb-1">Mode Tampilan Nominal</label>
+          <select id="inp-recap-mode" class="w-full bg-surface-container-low text-primary font-label-sm text-label-sm font-bold px-3 py-2 rounded-xl outline-none">
+            <option value="FULL" ${creatorState.recapDisplayMode === "FULL" ? "selected" : ""}>Tampilkan Total Rp &amp; Top 3 Kategori</option>
+            <option value="PERCENT_ONLY" ${creatorState.recapDisplayMode === "PERCENT_ONLY" ? "selected" : ""}>Mode Privasi: Hanya Persentase Kategori (Sembunyikan Rp)</option>
+          </select>
+        </div>
+        <div class="flex flex-col">
+          <label for="inp-recap-caption" class="font-label-sm text-[11px] text-primary font-bold mb-1">Catatan Singkat (Opsional)</label>
+          <input id="inp-recap-caption" type="text" maxlength="160" value="${esc(creatorState.recapCaption)}" placeholder="Contoh: Alhamdulillah minggu ini lebih hemat!" class="w-full bg-surface-container-low px-3 py-2 rounded-xl font-body-sm text-body-sm text-on-surface outline-none" />
+        </div>`;
+    } else if (tpl === "QUOTE") {
+      box.innerHTML = `
+        <div class="flex flex-col">
+          <label for="inp-quote-text" class="font-label-sm text-[11px] text-primary font-bold mb-1">Isi Kutipan</label>
+          <textarea id="inp-quote-text" rows="3" maxlength="280" class="w-full bg-surface-container-low px-3 py-2 rounded-xl font-body-sm text-body-sm text-on-surface outline-none resize-none">${esc(creatorState.quoteText)}</textarea>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div class="flex flex-col">
+            <label for="inp-quote-author" class="font-label-sm text-[11px] text-primary font-bold mb-1">Penulis / Sumber</label>
+            <input id="inp-quote-author" type="text" maxlength="60" value="${esc(creatorState.quoteAuthor)}" class="w-full bg-surface-container-low px-3 py-2 rounded-xl font-body-sm text-body-sm text-on-surface outline-none" />
+          </div>
+          <div class="flex flex-col">
+            <label for="inp-quote-caption" class="font-label-sm text-[11px] text-primary font-bold mb-1">Tag / Catatan</label>
+            <input id="inp-quote-caption" type="text" maxlength="120" value="${esc(creatorState.quoteCaption)}" placeholder="#MotivasiKeuangan" class="w-full bg-surface-container-low px-3 py-2 rounded-xl font-body-sm text-body-sm text-on-surface outline-none" />
+          </div>
+        </div>`;
+    } else if (tpl === "TEXT_STATUS") {
+      box.innerHTML = `
+        <div class="flex flex-col">
+          <label for="inp-status-head" class="font-label-sm text-[11px] text-primary font-bold mb-1">Judul Kecil (Opsional)</label>
+          <input id="inp-status-head" type="text" maxlength="60" value="${esc(creatorState.statusHeadline)}" class="w-full bg-surface-container-low px-3 py-2 rounded-xl font-body-sm text-body-sm text-on-surface outline-none" />
+        </div>
+        <div class="flex flex-col">
+          <label for="inp-status-body" class="font-label-sm text-[11px] text-primary font-bold mb-1">Teks Status</label>
+          <textarea id="inp-status-body" rows="3" maxlength="320" class="w-full bg-surface-container-low px-3 py-2 rounded-xl font-body-sm text-body-sm text-on-surface outline-none resize-none">${esc(creatorState.statusBody)}</textarea>
+        </div>`;
+    } else if (tpl === "DAILY_ACTIVITY") {
+      box.innerHTML = `
+        <div class="flex flex-col">
+          <label for="inp-act-title" class="font-label-sm text-[11px] text-primary font-bold mb-1">Aktivitas Saat Ini</label>
+          <input id="inp-act-title" type="text" maxlength="80" value="${esc(creatorState.activityTitle)}" class="w-full bg-surface-container-low px-3 py-2 rounded-xl font-body-sm text-body-sm text-on-surface outline-none" />
+        </div>
+        <div class="flex flex-col">
+          <label for="inp-act-note" class="font-label-sm text-[11px] text-primary font-bold mb-1">Deskripsi Singkat</label>
+          <textarea id="inp-act-note" rows="2" maxlength="200" class="w-full bg-surface-container-low px-3 py-2 rounded-xl font-body-sm text-body-sm text-on-surface outline-none resize-none">${esc(creatorState.activityNote)}</textarea>
+        </div>
+        <div class="flex flex-col">
+          <label for="inp-act-loc" class="font-label-sm text-[11px] text-primary font-bold mb-1">Lokasi / Waktu (Opsional)</label>
+          <input id="inp-act-loc" type="text" maxlength="60" value="${esc(creatorState.activityLocation)}" class="w-full bg-surface-container-low px-3 py-2 rounded-xl font-body-sm text-body-sm text-on-surface outline-none" />
+        </div>`;
+    } else if (tpl === "MUSIC_CARD") {
+      box.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div class="flex flex-col">
+            <label for="inp-mus-track" class="font-label-sm text-[11px] text-primary font-bold mb-1">Judul Lagu</label>
+            <input id="inp-mus-track" type="text" maxlength="80" value="${esc(creatorState.musicTrack)}" class="w-full bg-surface-container-low px-3 py-2 rounded-xl font-body-sm text-body-sm text-on-surface outline-none" />
+          </div>
+          <div class="flex flex-col">
+            <label for="inp-mus-artist" class="font-label-sm text-[11px] text-primary font-bold mb-1">Artis / Penyanyi</label>
+            <input id="inp-mus-artist" type="text" maxlength="70" value="${esc(creatorState.musicArtist)}" class="w-full bg-surface-container-low px-3 py-2 rounded-xl font-body-sm text-body-sm text-on-surface outline-none" />
+          </div>
+        </div>
+        <div class="flex flex-col">
+          <label for="inp-mus-lyric" class="font-label-sm text-[11px] text-primary font-bold mb-1">Penggalan Lirik / Mood</label>
+          <input id="inp-mus-lyric" type="text" maxlength="180" value="${esc(creatorState.musicLyric)}" class="w-full bg-surface-container-low px-3 py-2 rounded-xl font-body-sm text-body-sm text-on-surface outline-none" />
+        </div>`;
+    } else if (tpl === "PROFILE_CARD") {
+      box.innerHTML = `
+        <div class="rounded-xl bg-surface-container-low p-3 font-body-sm text-[12px] text-on-surface-variant">
+          Menampilkan kartu undangan resmi untuk <strong class="text-primary">@${esc(myBundle?.profile?.username || "pengguna")}</strong> agar teman di WhatsApp mudah menambahkan akunmu.
+        </div>
+        <div class="flex flex-col">
+          <label for="inp-prof-invite" class="font-label-sm text-[11px] text-primary font-bold mb-1">Pesan Ajakan</label>
+          <input id="inp-prof-invite" type="text" maxlength="120" value="${esc(creatorState.profileInvite)}" class="w-full bg-surface-container-low px-3 py-2 rounded-xl font-body-sm text-body-sm text-on-surface outline-none" />
+        </div>`;
+    } else if (tpl === "ANNOUNCEMENT") {
+      box.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div class="flex flex-col">
+            <label for="inp-ann-badge" class="font-label-sm text-[11px] text-primary font-bold mb-1">Label Atas</label>
+            <input id="inp-ann-badge" type="text" maxlength="32" value="${esc(creatorState.announceBadge)}" class="w-full bg-surface-container-low px-3 py-2 rounded-xl font-body-sm text-body-sm text-on-surface outline-none" />
+          </div>
+          <div class="flex flex-col">
+            <label for="inp-ann-foot" class="font-label-sm text-[11px] text-primary font-bold mb-1">Catatan Kaki</label>
+            <input id="inp-ann-foot" type="text" maxlength="90" value="${esc(creatorState.announceFooter)}" class="w-full bg-surface-container-low px-3 py-2 rounded-xl font-body-sm text-body-sm text-on-surface outline-none" />
+          </div>
+        </div>
+        <div class="flex flex-col">
+          <label for="inp-ann-title" class="font-label-sm text-[11px] text-primary font-bold mb-1">Judul Pengumuman</label>
+          <input id="inp-ann-title" type="text" maxlength="90" value="${esc(creatorState.announceTitle)}" class="w-full bg-surface-container-low px-3 py-2 rounded-xl font-body-sm text-body-sm text-on-surface outline-none" />
+        </div>
+        <div class="flex flex-col">
+          <label for="inp-ann-body" class="font-label-sm text-[11px] text-primary font-bold mb-1">Isi Pengumuman</label>
+          <textarea id="inp-ann-body" rows="3" maxlength="360" class="w-full bg-surface-container-low px-3 py-2 rounded-xl font-body-sm text-body-sm text-on-surface outline-none resize-none">${esc(creatorState.announceBody)}</textarea>
+        </div>`;
+    } else if (tpl === "PHOTO_STORY") {
+      const sizeInfo = creatorState.stagedPhoto
+        ? `Foto siap (${Math.round(creatorState.stagedPhoto.byteLength / 1024)} KB, EXIF dihapus)`
+        : "Belum ada foto dipilih (maks 4 MB setelah kompresi)";
+      box.innerHTML = `
+        <div class="flex flex-col gap-1.5">
+          <button id="btn-pick-story-photo" type="button" class="py-2.5 px-3 rounded-xl bg-secondary-container/80 hover:bg-secondary-container text-primary font-label-sm text-label-sm font-bold inline-flex items-center justify-center gap-1.5">
+            <span class="material-symbols-outlined text-[18px]">add_a_photo</span>
+            <span>Pilih Foto Latar Story</span>
+          </button>
+          <span class="font-body-sm text-[11px] text-on-surface-variant">${esc(sizeInfo)}</span>
+        </div>
+        <div class="flex flex-col">
+          <label for="inp-photo-head" class="font-label-sm text-[11px] text-primary font-bold mb-1">Judul Overlay (Opsional)</label>
+          <input id="inp-photo-head" type="text" maxlength="70" value="${esc(creatorState.photoHeadline)}" placeholder="Momen hari ini..." class="w-full bg-surface-container-low px-3 py-2 rounded-xl font-body-sm text-body-sm text-on-surface outline-none" />
+        </div>
+        <div class="flex flex-col">
+          <label for="inp-photo-cap" class="font-label-sm text-[11px] text-primary font-bold mb-1">Keterangan Foto (Opsional)</label>
+          <textarea id="inp-photo-cap" rows="2" maxlength="220" class="w-full bg-surface-container-low px-3 py-2 rounded-xl font-body-sm text-body-sm text-on-surface outline-none resize-none">${esc(creatorState.photoCaption)}</textarea>
+        </div>`;
+    }
+
+    refreshCreatorCanvasPreview();
+  }
+
+  function syncVisibilityDropdownWithPrivacy() {
+    const isPriv = Boolean(myBundle?.profile?.isPrivate);
+    const visSelect = document.getElementById("story-visibility-select");
+    const pubOpt = document.getElementById("opt-story-vis-public");
+    const hint = document.getElementById("story-visibility-hint");
+    if (!visSelect || !pubOpt) return;
+
+    if (isPriv) {
+      pubOpt.disabled = true;
+      pubOpt.textContent = "Publik (Nonaktif — Akun Anda Berstatus Privat)";
+      if (visSelect.value === "PUBLIC") visSelect.value = "FOLLOWERS";
+      if (hint) {
+        hint.textContent =
+          "Karena profilmu berstatus Privat, opsi Publik dikunci otomatis demi menjaga privasi kartu rekapmu.";
+      }
+    } else {
+      pubOpt.disabled = false;
+      pubOpt.textContent = "Publik (Semua Pengguna DuitKu — 24 Jam)";
+      if (hint) {
+        hint.textContent =
+          "Data transaksi asli tidak pernah dibagikan otomatis; hanya kartu pratinjau yang dipublikasikan selama 24 jam.";
+      }
+    }
+  }
+
+  function openStoryCreatorModal(initialTemplate = null) {
+    if (initialTemplate && DuitKuStoryEngine?.TEMPLATE_LABELS?.[initialTemplate]) {
+      creatorState.templateType = initialTemplate;
+    }
+    syncVisibilityDropdownWithPrivacy();
+    renderCreatorDynamicFields();
+    const modal = document.getElementById("modal-story-creator");
+    if (modal) {
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+  }
+
+  function closeStoryCreatorModal() {
+    const modal = document.getElementById("modal-story-creator");
+    if (modal) {
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+  }
+
+  async function uploadStoryPhotoBytes(uploadUrl, bytes, mimeType) {
+    if (
+      window.__DUITKU_TEST_STORY_MEDIA_UPLOAD__ &&
+      typeof window.__DUITKU_TEST_STORY_MEDIA_UPLOAD__ === "function"
+    ) {
+      return window.__DUITKU_TEST_STORY_MEDIA_UPLOAD__(uploadUrl, bytes, mimeType);
+    }
+    const headers = { "Content-Type": mimeType || "image/jpeg" };
+    if (/\.supabase\.co\/storage\/v1\//i.test(uploadUrl)) {
+      headers["x-upsert"] = "false";
+    }
+    const res = await fetch(uploadUrl, {
+      method: "PUT",
+      headers,
+      body: new Blob([bytes], { type: mimeType || "image/jpeg" })
+    });
+    if (!res.ok) {
+      throw new Error(`Gagal mengunggah foto Story ke penyimpanan (HTTP ${res.status}).`);
+    }
+  }
+
+  async function handlePostStorySubmit() {
+    const btn = document.getElementById("btn-submit-post-story");
+    const visSelect = document.getElementById("story-visibility-select");
+    const spec = buildCurrentCreatorStorySpec();
+
+    if (spec.templateType === "PHOTO_STORY" && !creatorState.stagedPhoto) {
+      DuitKu.showToast("Pilih foto terlebih dahulu untuk Story Foto.", "warning");
+      return;
+    }
+
+    DuitKu.form.setButtonLoading(btn, true, "Memposting...");
+    try {
+      let mediaUuid = undefined;
+      if (spec.templateType === "PHOTO_STORY" && creatorState.stagedPhoto) {
+        const intentRes = await DuitKu.api.stories.createMediaUploadIntent({
+          mimeType: creatorState.stagedPhoto.mimeType,
+          byteSize: creatorState.stagedPhoto.byteLength
+        });
+        const intent = intentRes.intent;
+        await uploadStoryPhotoBytes(
+          intent.uploadUrl,
+          creatorState.stagedPhoto.bytes,
+          creatorState.stagedPhoto.mimeType
+        );
+        mediaUuid = intent.mediaUuid;
+      }
+
+      const res = await DuitKu.api.stories.create({
+        templateType: spec.templateType,
+        themeKey: spec.themeKey,
+        visibility: visSelect?.value || "FOLLOWERS",
+        payload: spec.payload,
+        mediaUuid
+      });
+
+      if (creatorState.stagedPhoto?.previewUrl) {
+        URL.revokeObjectURL(creatorState.stagedPhoto.previewUrl);
+        creatorState.stagedPhoto = null;
+      }
+
+      closeStoryCreatorModal();
+      DuitKu.showToast(res.message || "Story berhasil diposting!", "success");
+      await loadStoriesFeed();
+    } catch (err) {
+      DuitKu.showToast(err.message || "Gagal memposting Story.", "error");
+    } finally {
+      DuitKu.form.setButtonLoading(btn, false);
+    }
+  }
+
+  function clearStoryViewerTimer() {
+    if (storyAutoTimer) {
+      clearTimeout(storyAutoTimer);
+      storyAutoTimer = null;
+    }
+  }
+
+  function closeStoryViewerModal() {
+    clearStoryViewerTimer();
+    activeViewerRingIdx = -1;
+    activeViewerStoryIdx = 0;
+    document.getElementById("story-viewers-drawer")?.classList.add("hidden");
+    const modal = document.getElementById("modal-story-viewer");
+    if (modal) {
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+  }
+
+  function getActiveViewedStory() {
+    if (activeViewerRingIdx < 0 || activeViewerRingIdx >= storyRings.length) return null;
+    const ring = storyRings[activeViewerRingIdx];
+    if (!ring || !ring.stories.length) return null;
+    const story = ring.stories[activeViewerStoryIdx] || null;
+    return story ? { ring, story } : null;
+  }
+
+  async function renderActiveStoryInViewer() {
+    clearStoryViewerTimer();
+    const cur = getActiveViewedStory();
+    if (!cur) {
+      closeStoryViewerModal();
+      return;
+    }
+
+    const { ring, story } = cur;
+    const esc = DuitKu.escapeHtml;
+    document.getElementById("story-viewers-drawer")?.classList.add("hidden");
+
+    const barsEl = document.getElementById("story-viewer-progress-bars");
+    if (barsEl) {
+      barsEl.innerHTML = ring.stories
+        .map(
+          (_, idx) => `
+          <div class="h-1 flex-1 rounded-full overflow-hidden bg-white/25">
+            <div class="h-full ${
+              idx <= activeViewerStoryIdx ? "bg-white w-full" : "bg-transparent w-0"
+            } transition-all"></div>
+          </div>`
+        )
+        .join("");
+    }
+
+    const avEl = document.getElementById("story-viewer-avatar");
+    if (avEl) {
+      avEl.innerHTML = ring.author.avatarUrl
+        ? `<img src="${esc(ring.author.avatarUrl)}" alt="${esc(ring.author.displayName)}" referrerpolicy="no-referrer" class="w-full h-full object-cover" />`
+        : `<span class="material-symbols-outlined text-[18px]">person</span>`;
+    }
+    document.getElementById("story-viewer-author-name").textContent = ring.author.displayName;
+    document.getElementById("story-viewer-verified").innerHTML = DuitKu.renderVerifiedBadge(
+      ring.author.verifiedRole
+    );
+    const visBadge =
+      story.visibility === "PRIVATE"
+        ? "Hanya Saya"
+        : story.visibility === "FOLLOWERS"
+        ? "Pengikut"
+        : "Publik";
+    document.getElementById("story-viewer-meta").textContent = `@${
+      ring.author.username
+    } • ${formatRelativeStoryAge(story.createdAt)} • ${visBadge}`;
+
+    const viewsBtn = document.getElementById("btn-viewer-open-views");
+    const delBtn = document.getElementById("btn-viewer-delete-story");
+    const repBtn = document.getElementById("btn-viewer-report-story");
+
+    if (story.isMine) {
+      viewsBtn?.classList.remove("hidden");
+      viewsBtn?.classList.add("inline-flex");
+      delBtn?.classList.remove("hidden");
+      delBtn?.classList.add("inline-flex");
+      repBtn?.classList.add("hidden");
+      repBtn?.classList.remove("inline-flex");
+      document.getElementById("story-viewer-views-count").textContent = String(
+        story.viewCount || 0
+      );
+    } else {
+      viewsBtn?.classList.add("hidden");
+      viewsBtn?.classList.remove("inline-flex");
+      delBtn?.classList.add("hidden");
+      delBtn?.classList.remove("inline-flex");
+      repBtn?.classList.remove("hidden");
+      repBtn?.classList.add("inline-flex");
+    }
+
+    const canvas = document.getElementById("story-viewer-canvas");
+    if (canvas && window.DuitKuStoryEngine) {
+      await DuitKuStoryEngine.renderStoryToCanvas(canvas, story);
+    }
+
+    if (!story.isMine && !story.viewedByMe) {
+      story.viewedByMe = true;
+      ring.hasUnviewed = ring.stories.some((s) => !s.viewedByMe);
+      renderStoryRingsBar();
+      DuitKu.api.stories.markViewed(story.storyUuid).catch(() => {});
+    }
+
+    storyAutoTimer = setTimeout(() => {
+      stepStoryViewer(1);
+    }, 7000);
+  }
+
+  function stepStoryViewer(delta) {
+    const ring = storyRings[activeViewerRingIdx];
+    if (!ring) {
+      closeStoryViewerModal();
+      return;
+    }
+    const nextIdx = activeViewerStoryIdx + delta;
+    if (nextIdx >= 0 && nextIdx < ring.stories.length) {
+      activeViewerStoryIdx = nextIdx;
+      renderActiveStoryInViewer();
+      return;
+    }
+    if (delta > 0 && activeViewerRingIdx + 1 < storyRings.length) {
+      activeViewerRingIdx += 1;
+      activeViewerStoryIdx = 0;
+      renderActiveStoryInViewer();
+      return;
+    }
+    if (delta < 0 && activeViewerRingIdx > 0) {
+      activeViewerRingIdx -= 1;
+      activeViewerStoryIdx = Math.max(0, storyRings[activeViewerRingIdx].stories.length - 1);
+      renderActiveStoryInViewer();
+      return;
+    }
+    if (delta > 0) {
+      closeStoryViewerModal();
+    }
+  }
+
+  function openStoryRingViewer(ringIdx, storyIdx = 0) {
+    if (ringIdx < 0 || ringIdx >= storyRings.length) return;
+    activeViewerRingIdx = ringIdx;
+    activeViewerStoryIdx = storyIdx;
+    const modal = document.getElementById("modal-story-viewer");
+    if (modal) {
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+    renderActiveStoryInViewer();
+  }
+
   async function refreshAllSocialViews() {
     try {
       myBundle = await DuitKu.api.social.getMe();
       renderHeroSummary();
+      await loadStoriesFeed();
       const q = document.getElementById("social-search-input")?.value || "";
       if (activeTab === "search" && q.trim()) {
         await executeSearch(q);
@@ -832,18 +1483,33 @@
       }
     }
 
-    window.openSocialReportModal = function openSocialReportModal({ targetUuid, handle, isStaff }) {
+    window.openSocialReportModal = function openSocialReportModal({
+      targetUuid,
+      handle,
+      isStaff,
+      targetType = null,
+      targetRefUuid = ""
+    }) {
       if (!reportModal) return;
       document.getElementById("social-report-target-uuid").value = targetUuid;
-      document.getElementById("social-report-target-type").value = isStaff
-        ? "ADMIN_MISCONDUCT"
-        : "PROFILE";
-      document.getElementById("social-report-modal-title").textContent = isStaff
-        ? `Laporkan Staf @${handle}`
-        : `Laporkan @${handle}`;
-      document.getElementById("social-report-modal-desc").textContent = isStaff
-        ? "Laporan penyalahgunaan wewenang staf diisolasi secara ketat — staf yang dilaporkan tidak dapat melihat atau mengubah laporan ini."
-        : "Laporan profil disimpan secara rahasia untuk ditinjau tim moderasi.";
+      const effectiveType =
+        targetType || (isStaff ? "ADMIN_MISCONDUCT" : "PROFILE");
+      document.getElementById("social-report-target-type").value = effectiveType;
+      const refInput = document.getElementById("social-report-target-ref-uuid");
+      if (refInput) refInput.value = targetRefUuid || "";
+
+      document.getElementById("social-report-modal-title").textContent =
+        effectiveType === "STORY"
+          ? `Laporkan Story @${handle}`
+          : isStaff
+          ? `Laporkan Staf @${handle}`
+          : `Laporkan @${handle}`;
+      document.getElementById("social-report-modal-desc").textContent =
+        effectiveType === "STORY"
+          ? "Snapshot Story ini akan dibekukan secara aman untuk ditinjau moderator meskipun Story habis masa 24 jamnya."
+          : isStaff
+          ? "Laporan penyalahgunaan wewenang staf diisolasi secara ketat — staf yang dilaporkan tidak dapat melihat atau mengubah laporan ini."
+          : "Laporan profil disimpan secara rahasia untuk ditinjau tim moderasi.";
       const catSel = document.getElementById("social-report-category");
       if (catSel) {
         catSel.innerHTML = isStaff
@@ -878,6 +1544,8 @@
       e.preventDefault();
       const targetUuid = document.getElementById("social-report-target-uuid").value;
       const targetType = document.getElementById("social-report-target-type").value;
+      const targetRefUuid =
+        document.getElementById("social-report-target-ref-uuid")?.value || undefined;
       const category = document.getElementById("social-report-category").value;
       const description = document.getElementById("social-report-description").value.trim();
       const blockTarget = document.getElementById("social-report-also-block").checked;
@@ -893,12 +1561,14 @@
         const res = await DuitKu.api.reports.submit({
           targetUuid,
           targetType,
+          targetRefUuid: targetRefUuid || undefined,
           category,
           description,
           blockTarget
         });
         closeSocialReportModal();
         closeProfileModal();
+        closeStoryViewerModal();
         DuitKu.showToast(res.message || "Laporan berhasil dikirim.", "success");
         await refreshAllSocialViews();
       } catch (err) {
@@ -908,6 +1578,273 @@
       }
     });
 
-    refreshAllSocialViews();
+    // Phases 5 & 6: Story Ring Bar, Creator Studio, WhatsApp Share, & Viewer Bindings
+    document.getElementById("btn-quick-recap-card")?.addEventListener("click", () => {
+      openStoryCreatorModal("EXPENSE_RECAP");
+    });
+    document.getElementById("btn-open-story-creator")?.addEventListener("click", () => {
+      openStoryCreatorModal(null);
+    });
+
+    document.getElementById("story-rings-list")?.addEventListener("click", (e) => {
+      if (e.target.closest("[data-open-creator-default]")) {
+        openStoryCreatorModal("EXPENSE_RECAP");
+        return;
+      }
+      const ringBtn = e.target.closest("[data-open-story-ring]");
+      if (ringBtn) {
+        const idx = parseInt(ringBtn.getAttribute("data-open-story-ring"), 10);
+        if (Number.isInteger(idx)) openStoryRingViewer(idx, 0);
+      }
+    });
+
+    document.querySelectorAll("[data-close-story-creator]").forEach((b) => {
+      b.addEventListener("click", closeStoryCreatorModal);
+    });
+    document.getElementById("modal-story-creator")?.addEventListener("click", (e) => {
+      if (e.target && e.target.id === "modal-story-creator") closeStoryCreatorModal();
+    });
+
+    document.getElementById("story-template-chips")?.addEventListener("click", (e) => {
+      const chip = e.target.closest("[data-story-tpl]");
+      if (!chip) return;
+      creatorState.templateType = chip.getAttribute("data-story-tpl") || "EXPENSE_RECAP";
+      renderCreatorDynamicFields();
+    });
+
+    document.getElementById("story-theme-swatches")?.addEventListener("click", (e) => {
+      const sw = e.target.closest("[data-story-theme]");
+      if (!sw) return;
+      creatorState.themeKey = sw.getAttribute("data-story-theme") || "emerald_mint";
+      renderCreatorDynamicFields();
+    });
+
+    document.getElementById("story-dynamic-fields")?.addEventListener("click", (e) => {
+      const perBtn = e.target.closest("[data-recap-period]");
+      if (perBtn) {
+        creatorState.recapPeriod = perBtn.getAttribute("data-recap-period") || "TODAY";
+        renderCreatorDynamicFields();
+        return;
+      }
+      if (e.target.closest("#btn-pick-story-photo")) {
+        document.getElementById("story-photo-file-input")?.click();
+      }
+    });
+
+    document.getElementById("story-dynamic-fields")?.addEventListener("input", (e) => {
+      const t = e.target;
+      if (!t || !t.id) return;
+      const val = t.value;
+      if (t.id === "inp-recap-mode") creatorState.recapDisplayMode = val;
+      else if (t.id === "inp-recap-caption") creatorState.recapCaption = val;
+      else if (t.id === "inp-quote-text") creatorState.quoteText = val;
+      else if (t.id === "inp-quote-author") creatorState.quoteAuthor = val;
+      else if (t.id === "inp-quote-caption") creatorState.quoteCaption = val;
+      else if (t.id === "inp-status-head") creatorState.statusHeadline = val;
+      else if (t.id === "inp-status-body") creatorState.statusBody = val;
+      else if (t.id === "inp-act-title") creatorState.activityTitle = val;
+      else if (t.id === "inp-act-note") creatorState.activityNote = val;
+      else if (t.id === "inp-act-loc") creatorState.activityLocation = val;
+      else if (t.id === "inp-mus-track") creatorState.musicTrack = val;
+      else if (t.id === "inp-mus-artist") creatorState.musicArtist = val;
+      else if (t.id === "inp-mus-lyric") creatorState.musicLyric = val;
+      else if (t.id === "inp-prof-invite") creatorState.profileInvite = val;
+      else if (t.id === "inp-ann-badge") creatorState.announceBadge = val;
+      else if (t.id === "inp-ann-foot") creatorState.announceFooter = val;
+      else if (t.id === "inp-ann-title") creatorState.announceTitle = val;
+      else if (t.id === "inp-ann-body") creatorState.announceBody = val;
+      else if (t.id === "inp-photo-head") creatorState.photoHeadline = val;
+      else if (t.id === "inp-photo-cap") creatorState.photoCaption = val;
+      refreshCreatorCanvasPreview();
+    });
+
+    document.getElementById("story-photo-file-input")?.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0] ? e.target.files[0] : null;
+      if (!file || !window.DuitKuStoryEngine) return;
+      try {
+        if (creatorState.stagedPhoto?.previewUrl) {
+          URL.revokeObjectURL(creatorState.stagedPhoto.previewUrl);
+        }
+        creatorState.stagedPhoto = await DuitKuStoryEngine.compressStoryPhotoFile(file);
+        renderCreatorDynamicFields();
+      } catch (err) {
+        DuitKu.showToast(err.message || "Gagal mengompresi foto Story.", "error");
+      }
+    });
+
+    document.getElementById("btn-creator-share-wa")?.addEventListener("click", async () => {
+      try {
+        const spec = buildCurrentCreatorStorySpec();
+        const res = await DuitKuStoryEngine.exportAndShareStoryCard({
+          storySpec: spec,
+          mode: "whatsapp"
+        });
+        if (res.method === "desktop_whatsapp") {
+          DuitKu.showToast(
+            res.copiedToClipboard
+              ? "Kartu HD disalin ke Clipboard & diunduh! Tekan Ctrl+V langsung di WhatsApp Web."
+              : "Kartu HD diunduh & WhatsApp dibuka!",
+            "success",
+            4500
+          );
+        }
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+        DuitKu.showToast(err.message || "Gagal membagikan kartu ke WhatsApp.", "error");
+      }
+    });
+
+    document.getElementById("btn-creator-download-png")?.addEventListener("click", async () => {
+      try {
+        const spec = buildCurrentCreatorStorySpec();
+        await DuitKuStoryEngine.exportAndShareStoryCard({
+          storySpec: spec,
+          mode: "download"
+        });
+        DuitKu.showToast("Kartu HD (1080×1920) berhasil disimpan!", "success");
+      } catch (err) {
+        DuitKu.showToast(err.message || "Gagal menyimpan gambar kartu.", "error");
+      }
+    });
+
+    document
+      .getElementById("btn-submit-post-story")
+      ?.addEventListener("click", handlePostStorySubmit);
+
+    // Fullscreen Story Viewer Controls
+    document.querySelectorAll("[data-close-story-viewer]").forEach((b) => {
+      b.addEventListener("click", closeStoryViewerModal);
+    });
+    document.getElementById("btn-story-prev")?.addEventListener("click", () => stepStoryViewer(-1));
+    document.getElementById("btn-story-next")?.addEventListener("click", () => stepStoryViewer(1));
+
+    document.getElementById("btn-viewer-share-wa")?.addEventListener("click", async () => {
+      const cur = getActiveViewedStory();
+      if (!cur) return;
+      clearStoryViewerTimer();
+      try {
+        const res = await DuitKuStoryEngine.exportAndShareStoryCard({
+          storySpec: cur.story,
+          mode: "whatsapp"
+        });
+        if (res.method === "desktop_whatsapp") {
+          DuitKu.showToast(
+            res.copiedToClipboard
+              ? "Kartu HD disalin ke Clipboard & diunduh! Tekan Ctrl+V di WhatsApp Web."
+              : "Kartu HD diunduh & WhatsApp dibuka!",
+            "success",
+            4500
+          );
+        }
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+        DuitKu.showToast(err.message || "Gagal membagikan Story.", "error");
+      }
+    });
+
+    document.getElementById("btn-viewer-download-png")?.addEventListener("click", async () => {
+      const cur = getActiveViewedStory();
+      if (!cur) return;
+      try {
+        await DuitKuStoryEngine.exportAndShareStoryCard({
+          storySpec: cur.story,
+          mode: "download"
+        });
+        DuitKu.showToast("Gambar Story HD berhasil disimpan!", "success");
+      } catch (err) {
+        DuitKu.showToast(err.message || "Gagal menyimpan Story.", "error");
+      }
+    });
+
+    document.getElementById("btn-viewer-open-views")?.addEventListener("click", async () => {
+      const cur = getActiveViewedStory();
+      if (!cur || !cur.story.isMine) return;
+      clearStoryViewerTimer();
+      const drawer = document.getElementById("story-viewers-drawer");
+      const list = document.getElementById("story-viewers-list");
+      const title = document.getElementById("story-viewers-drawer-title");
+      if (!drawer || !list) return;
+
+      drawer.classList.remove("hidden");
+      drawer.classList.add("flex");
+      list.innerHTML = `<p class="font-body-sm text-on-surface-variant py-3 text-center">Memuat daftar penonton...</p>`;
+      try {
+        const res = await DuitKu.api.stories.getViewers(cur.story.storyUuid);
+        const esc = DuitKu.escapeHtml;
+        if (title) title.textContent = `Dilihat oleh ${res.viewCount} Pengguna`;
+        document.getElementById("story-viewer-views-count").textContent = String(res.viewCount);
+        cur.story.viewCount = res.viewCount;
+
+        list.innerHTML = res.viewers.length
+          ? res.viewers
+              .map(
+                (v) => `
+              <div class="flex items-center justify-between gap-2 py-1.5 border-b border-outline-variant/15 last:border-b-0">
+                <div class="flex items-center gap-2 min-w-0">
+                  ${renderAvatarHtml(v.avatarUrl, v.displayName, "w-8 h-8", "text-[16px]")}
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1">
+                      <span class="font-label-sm text-label-sm text-primary font-bold truncate">${esc(v.displayName)}</span>
+                      ${DuitKu.renderVerifiedBadge(v.verifiedRole)}
+                    </div>
+                    <span class="font-body-sm text-[11px] text-on-surface-variant block truncate">@${esc(v.username)}</span>
+                  </div>
+                </div>
+                <span class="font-label-sm text-[10px] text-outline shrink-0">${esc(
+                  formatRelativeStoryAge(v.viewedAt)
+                )}</span>
+              </div>`
+              )
+              .join("")
+          : `<p class="font-body-sm text-on-surface-variant py-3 text-center">Belum ada penonton lain pada Story ini.</p>`;
+      } catch (err) {
+        list.innerHTML = `<p class="font-body-sm text-error py-3 text-center">${DuitKu.escapeHtml(
+          err.message || "Gagal memuat penonton."
+        )}</p>`;
+      }
+    });
+
+    document.getElementById("btn-close-viewers-drawer")?.addEventListener("click", () => {
+      document.getElementById("story-viewers-drawer")?.classList.add("hidden");
+    });
+
+    document.getElementById("btn-viewer-delete-story")?.addEventListener("click", async () => {
+      const cur = getActiveViewedStory();
+      if (!cur || !cur.story.isMine) return;
+      clearStoryViewerTimer();
+      if (!window.confirm("Hapus Story ini secara permanen sebelum masa 24 jamnya habis?")) {
+        return;
+      }
+      try {
+        await DuitKu.api.stories.remove(cur.story.storyUuid);
+        closeStoryViewerModal();
+        DuitKu.showToast("Story berhasil dihapus.", "info");
+        await loadStoriesFeed();
+      } catch (err) {
+        DuitKu.showToast(err.message || "Gagal menghapus Story.", "error");
+      }
+    });
+
+    document.getElementById("btn-viewer-report-story")?.addEventListener("click", () => {
+      const cur = getActiveViewedStory();
+      if (!cur || cur.story.isMine) return;
+      clearStoryViewerTimer();
+      window.openSocialReportModal({
+        targetUuid: cur.ring.author.publicUuid,
+        handle: cur.ring.author.username,
+        isStaff: Boolean(cur.ring.author.verifiedRole),
+        targetType: "STORY",
+        targetRefUuid: cur.story.storyUuid
+      });
+    });
+
+    refreshAllSocialViews().then(() => {
+      const params = new URLSearchParams(location.search);
+      const createTpl = params.get("createStory");
+      if (createTpl) {
+        history.replaceState({}, "", "sosial.html");
+        openStoryCreatorModal(createTpl.toUpperCase());
+      }
+    });
   });
 })();

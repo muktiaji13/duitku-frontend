@@ -625,7 +625,28 @@
       const esc = DuitKu.escapeHtml;
 
       let evidenceHtml = `<div class="rounded-xl bg-surface-container-low p-3 font-body-sm text-on-surface-variant">Pelapor mengirim laporan metadata tanpa melampirkan dekripsi pesan E2EE.</div>`;
-      if (r.evidence && r.evidence.selectedMessage) {
+      if (r.evidence && r.evidence.kind === "story_snapshot") {
+        const sp = r.evidence.templatePayload || {};
+        evidenceHtml = `
+          <div class="rounded-xl bg-surface-container-low p-3.5 flex flex-col gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <span class="font-label-sm text-label-sm text-primary font-bold">Snapshot Bukti Story 24 Jam (Dibekukan Server)</span>
+              <span class="px-2 py-0.5 rounded-full bg-secondary-container text-primary font-label-sm text-[10px] font-bold">
+                ${esc(r.evidence.templateType || "STORY")} • ${esc(r.evidence.visibility || "")}
+              </span>
+            </div>
+            <div class="rounded-lg bg-surface-container-lowest p-3 border border-outline-variant/25 font-body-sm text-[12px] text-on-surface whitespace-pre-wrap">${esc(
+              JSON.stringify(sp, null, 2)
+            )}</div>
+            ${
+              r.evidence.mediaPreviewUrl
+                ? `<img src="${esc(
+                    r.evidence.mediaPreviewUrl
+                  )}" alt="Bukti Foto Story" class="max-h-56 rounded-xl object-contain bg-black/10" />`
+                : ""
+            }
+          </div>`;
+      } else if (r.evidence && r.evidence.selectedMessage) {
         const sm = r.evidence.selectedMessage;
         const ctxList = Array.isArray(r.evidence.contextMessages) ? r.evidence.contextMessages : [];
         evidenceHtml = `
@@ -712,6 +733,14 @@
               r.resolutionNote || ""
             )}</textarea>
           </div>
+          ${
+            r.targetType === "STORY"
+              ? `<label class="flex items-center gap-2 cursor-pointer select-none font-body-sm text-[12px] text-primary font-semibold">
+                   <input id="resolve-takedown-story" type="checkbox" checked class="w-4 h-4 accent-[#163d32] rounded" />
+                   <span>Turunkan Story ini dari platform (REMOVED_MODERATION) bila status RESOLVED_ACTIONED</span>
+                 </label>`
+              : ""
+          }
           <div class="flex justify-end gap-2">
             <button type="submit" class="px-4 py-2 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-label-sm text-label-sm font-bold transition-colors">
               Simpan Keputusan
@@ -725,10 +754,12 @@
         const status = document.getElementById("resolve-report-status").value;
         const severity = document.getElementById("resolve-report-severity").value;
         const resolutionNote = document.getElementById("resolve-report-note").value.trim();
+        const takedownEl = document.getElementById("resolve-takedown-story");
+        const takedownStory = takedownEl ? Boolean(takedownEl.checked) : undefined;
         try {
           const upd = await adminApi(`/api/admin/reports/${encodeURIComponent(reportUuid)}`, {
             method: "PUT",
-            body: JSON.stringify({ status, severity, resolutionNote })
+            body: JSON.stringify({ status, severity, resolutionNote, takedownStory })
           });
           DuitKu.showToast(upd.message || "Laporan berhasil diperbarui.", "success");
           modal.classList.add("hidden");
