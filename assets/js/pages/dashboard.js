@@ -448,14 +448,24 @@
     document.getElementById("mobile-chart-month")?.addEventListener("click", () => switchChartMode("month"));
     document.getElementById("mobile-chart-week")?.addEventListener("click", () => switchChartMode("week"));
 
-    document.getElementById("btn-export-dashboard-csv")?.addEventListener("click", () => {
+    document.getElementById("btn-export-dashboard-csv")?.addEventListener("click", async () => {
       const state = DuitKu.loadState();
       if (!state.transactions.length) {
         DuitKu.showToast("Belum ada transaksi untuk diekspor.", "info");
         return;
       }
-      DuitKu.downloadTransactionsCsv(state.transactions, "DuitKu_Laporan");
-      DuitKu.showToast("Laporan CSV berhasil diunduh.", "info");
+      try {
+        const res = await DuitKu.downloadTransactionsCsv(state.transactions, "DuitKu_Laporan");
+        DuitKu.showToast(
+          res?.method === "cordova_downloads"
+            ? `Laporan CSV tersimpan di HP: ${res.displayPath}`
+            : "Laporan CSV berhasil diunduh.",
+          "success",
+          4500
+        );
+      } catch (err) {
+        DuitKu.showToast(err?.message || "Gagal menyimpan laporan CSV.", "error");
+      }
     });
 
     document.getElementById("coach-dismiss-btn")?.addEventListener("click", () => {

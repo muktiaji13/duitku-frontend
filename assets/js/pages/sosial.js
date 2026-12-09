@@ -1876,11 +1876,17 @@
     document.getElementById("btn-creator-download-png")?.addEventListener("click", async () => {
       try {
         const spec = buildCurrentCreatorStorySpec();
-        await DuitKuStoryEngine.exportAndShareStoryCard({
+        const res = await DuitKuStoryEngine.exportAndShareStoryCard({
           storySpec: spec,
           mode: "download"
         });
-        DuitKu.showToast("Kartu HD (1080×1920) berhasil disimpan!", "success");
+        DuitKu.showToast(
+          res?.method === "cordova_downloads"
+            ? `Kartu HD tersimpan di HP: ${res.displayPath}`
+            : "Kartu HD (1080×1920) berhasil disimpan!",
+          "success",
+          4500
+        );
       } catch (err) {
         DuitKu.showToast(err.message || "Gagal menyimpan gambar kartu.", "error");
       }
@@ -1925,11 +1931,17 @@
       const cur = getActiveViewedStory();
       if (!cur) return;
       try {
-        await DuitKuStoryEngine.exportAndShareStoryCard({
+        const res = await DuitKuStoryEngine.exportAndShareStoryCard({
           storySpec: cur.story,
           mode: "download"
         });
-        DuitKu.showToast("Gambar Story HD berhasil disimpan!", "success");
+        DuitKu.showToast(
+          res?.method === "cordova_downloads"
+            ? `Story HD tersimpan di HP: ${res.displayPath}`
+            : "Gambar Story HD berhasil disimpan!",
+          "success",
+          4500
+        );
       } catch (err) {
         DuitKu.showToast(err.message || "Gagal menyimpan Story.", "error");
       }

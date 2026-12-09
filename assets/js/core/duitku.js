@@ -1645,7 +1645,65 @@
     return `"${str.replace(/"/g, '""')}"`;
   }
 
-  function downloadTransactionsCsv(transactions, filenamePrefix = "DuitKu_Laporan") {
+  function blobToDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("Gagal membaca data file ekspor."));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  /**
+   * Universal cross-platform file saver:
+   * - Cordova Android APK: Writes directly to phone `Download/DuitKu/<fileName>` via `MediaStore.Downloads`
+   *   (`window.DuitKuNativeShare.saveFile`), bypassing Android WebView's broken `<a href="blob:..." download>`.
+   * - Web Browser (Mobile Chrome / Safari / Desktop): Uses `<a download>` with a safe 20s delayed `revokeObjectURL`.
+   */
+  async function saveBlobToDevice(blob, fileName, mimeType = "application/octet-stream") {
+    if (global.DuitKuConfig?.isCordova?.() && !global.DuitKuNativeShare) {
+      await waitForCordovaReady(1500);
+    }
+
+    if (
+      global.DuitKuNativeShare &&
+      typeof global.DuitKuNativeShare.saveFile === "function"
+    ) {
+      const base64Data = await blobToDataUrl(blob);
+      const nativeRes = await global.DuitKuNativeShare.saveFile({
+        base64Data,
+        fileName,
+        mimeType
+      });
+      return {
+        method: nativeRes?.viaChooser ? "cordova_chooser" : "cordova_downloads",
+        fileName: nativeRes?.fileName || fileName,
+        displayPath: nativeRes?.displayPath || `Download/DuitKu/${fileName}`
+      };
+    }
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    link.rel = "noopener";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => {
+      try {
+        URL.revokeObjectURL(url);
+      } catch (_) {}
+    }, 20000);
+
+    return {
+      method: "browser_download",
+      fileName,
+      displayPath: fileName
+    };
+  }
+
+  async function downloadTransactionsCsv(transactions, filenamePrefix = "DuitKu_Laporan") {
     const rows = ["Tanggal,Jam,Kategori,Tipe,Keterangan,Dompet,Nominal"];
     (transactions || []).forEach((d) => {
       rows.push(
@@ -1660,15 +1718,11 @@
         ].join(",")
       );
     });
-    const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${filenamePrefix}_${localDateISO()}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    // Prepend UTF-8 BOM (\uFEFF) + CRLF so Excel / WPS Office / Google Sheets parse columns cleanly
+    const csvContent = `\uFEFF${rows.join("\r\n")}`;
+    const fileName = `${filenamePrefix}_${localDateISO()}.csv`;
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    return saveBlobToDevice(blob, fileName, "text/csv");
   }
 
   function computeSummary(state) {
@@ -2553,6 +2607,7 @@
     getCurrentMonthYearID,
     getGroupLabel,
     sanitizeCsvCell,
+    saveBlobToDevice,
     downloadTransactionsCsv,
     computeSummary,
     computeCashflowSeries,

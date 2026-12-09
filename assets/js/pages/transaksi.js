@@ -484,15 +484,25 @@
       btn.addEventListener("click", resetAllFilters);
     });
 
-    document.getElementById("btn-export-csv").addEventListener("click", () => {
+    document.getElementById("btn-export-csv").addEventListener("click", async () => {
       const state = DuitKu.loadState();
       const data = getFilteredTransactions(state.transactions);
       if (!data.length) {
         DuitKu.showToast("Tidak ada transaksi pada filter saat ini untuk diekspor.", "info");
         return;
       }
-      DuitKu.downloadTransactionsCsv(data, "DuitKu_Riwayat");
-      DuitKu.showToast("Laporan CSV berhasil diunduh.", "info");
+      try {
+        const res = await DuitKu.downloadTransactionsCsv(data, "DuitKu_Riwayat");
+        DuitKu.showToast(
+          res?.method === "cordova_downloads"
+            ? `Laporan CSV tersimpan di HP: ${res.displayPath}`
+            : "Laporan CSV berhasil diunduh.",
+          "success",
+          4500
+        );
+      } catch (err) {
+        DuitKu.showToast(err?.message || "Gagal menyimpan laporan CSV.", "error");
+      }
     });
 
     renderTransactionsPage();

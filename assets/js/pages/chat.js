@@ -2059,6 +2059,27 @@
       handleSendMessage(null);
     });
 
+    document.getElementById("btn-download-lightbox-media")?.addEventListener("click", async (e) => {
+      const dlBtn = e.currentTarget;
+      if (
+        !window.DuitKuNativeShare ||
+        typeof window.DuitKuNativeShare.saveFile !== "function" ||
+        !dlBtn?.href
+      ) {
+        return;
+      }
+      e.preventDefault();
+      try {
+        const resp = await fetch(dlBtn.href);
+        const blob = await resp.blob();
+        const fileName = dlBtn.getAttribute("download") || `duitku-e2ee-${Date.now()}.jpg`;
+        const res = await DuitKu.saveBlobToDevice(blob, fileName, blob.type || "image/jpeg");
+        DuitKu.showToast(`Foto E2EE tersimpan di HP: ${res.displayPath}`, "success", 4500);
+      } catch (err) {
+        DuitKu.showToast(err?.message || "Gagal menyimpan foto ke perangkat.", "error");
+      }
+    });
+
     document.querySelectorAll("[data-close-media-lightbox]").forEach((btn) => {
       btn.addEventListener("click", closeMediaLightbox);
     });

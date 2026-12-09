@@ -1136,15 +1136,16 @@
     const a = document.createElement("a");
     a.href = url;
     a.download = fileName;
+    a.rel = "noopener";
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    setTimeout(() => URL.revokeObjectURL(url), 20000);
   }
 
   /**
-   * Exports `1080x1920` PNG card & shares via:
-   *  1. Cordova Native Android `DuitKuNativeShare.shareImage` (direct WhatsApp or Android Chooser)
+   * Exports `1080x1920` PNG card & shares/saves via:
+   *  1. Cordova Native Android `DuitKuNativeShare.saveFile` (`Download/DuitKu/`) or `shareImage` (WhatsApp)
    *  2. Mobile Browser Web Share API Level 2 (`navigator.share({ files: [pngFile] })`)
    *  3. Desktop Fallback: Copies PNG to Clipboard (`Ctrl+V` in WhatsApp Web) + Downloads PNG + `wa.me`
    */
@@ -1156,6 +1157,22 @@
     const caption = buildShareCaption(storySpec);
 
     if (mode === "download") {
+      if (
+        global.DuitKuNativeShare &&
+        typeof global.DuitKuNativeShare.saveFile === "function"
+      ) {
+        const base64Data = await blobToBase64(pngBlob);
+        const savedRes = await global.DuitKuNativeShare.saveFile({
+          base64Data,
+          fileName,
+          mimeType: "image/png"
+        });
+        return {
+          method: "cordova_downloads",
+          fileName: savedRes?.fileName || fileName,
+          displayPath: savedRes?.displayPath || `Download/DuitKu/${fileName}`
+        };
+      }
       triggerBlobDownload(pngBlob, fileName);
       return { method: "download", fileName };
     }

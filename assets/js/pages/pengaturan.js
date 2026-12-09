@@ -267,18 +267,22 @@
     }
   }
 
-  function exportJsonBackup() {
+  async function exportJsonBackup() {
     const state = DuitKu.loadState();
+    const fileName = `DuitKu_Backup_${DuitKu.localDateISO()}.json`;
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `DuitKu_Backup_${DuitKu.localDateISO()}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    DuitKu.showToast("Cadangan data JSON berhasil diunduh.", "info");
+    try {
+      const res = await DuitKu.saveBlobToDevice(blob, fileName, "application/json");
+      DuitKu.showToast(
+        res?.method === "cordova_downloads"
+          ? `Cadangan JSON tersimpan di HP: ${res.displayPath}`
+          : "Cadangan data JSON berhasil diunduh.",
+        "success",
+        4500
+      );
+    } catch (err) {
+      DuitKu.showToast(err?.message || "Gagal menyimpan cadangan JSON.", "error");
+    }
   }
 
   function openClearModal(withBudgets = false) {
