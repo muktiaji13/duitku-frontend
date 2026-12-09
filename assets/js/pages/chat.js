@@ -126,20 +126,45 @@
     }
   }
 
+  function getSbTokenSessionKey(pubUuid) {
+    return `duitku_sb_rls_tok_v1_${String(pubUuid || "anon").toLowerCase()}`;
+  }
+
+  function loadCachedSbToken(pubUuid) {
+    if (!pubUuid) return null;
+    try {
+      const raw = sessionStorage.getItem(getSbTokenSessionKey(pubUuid));
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      const expMs = parsed?.expiresAt ? new Date(parsed.expiresAt).getTime() : 0;
+      if (
+        parsed?.configured &&
+        parsed?.supabaseUrl &&
+        parsed?.supabaseAnonKey &&
+        parsed?.accessToken &&
+        expMs - Date.now() > 5 * 60 * 1000
+      ) {
+        return parsed;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function saveCachedSbToken(pubUuid, tokenData) {
+    if (!pubUuid || !tokenData) return;
+    try {
+      sessionStorage.setItem(getSbTokenSessionKey(pubUuid), JSON.stringify(tokenData));
+    } catch (_) {}
+  }
+
   /* ------------------------------------------------------------------------
    * Supabase PostgREST + Realtime Transport (with Mock Adapter Hook for QA)
    * ------------------------------------------------------------------------ */
-  async function initSupabaseTransport() {
+  async function initSupabaseTransport({ forceRefresh = false } = {}) {
     if (window.__DUITKU_MOCK_SUPABASE_TRANSPORT__) {
       sbTransport = window.__DUITKU_MOCK_SUPABASE_TRANSPORT__;
       sbSessionInfo = window.__DUITKU_MOCK_SUPABASE_SESSION__ || null;
       return true;
-    }
-
-    if (!chatConfig.configured) {
-      const banner = document.getElementById("chat-supabase-setup-banner");
-      if (banner) banner.classList.remove("hidden");
-      return false;
     }
 
     if (!window.supabase || typeof window.supabase.createClient !== "function") {
@@ -153,7 +178,25 @@
       return false;
     }
 
-    const tokenData = await DuitKu.api.chat.mintToken();
+    let tokenData = !forceRefresh ? loadCachedSbToken(myPublicUuid) : null;
+    if (!tokenData) {
+      try {
+        tokenData = await DuitKu.api.chat.mintToken();
+        chatConfig = { configured: true };
+        saveCachedSbToken(myPublicUuid || tokenData.userUuid, tokenData);
+      } catch (err) {
+        if (err && err.status === 503) {
+          chatConfig = { configured: false };
+          const banner = document.getElementById("chat-supabase-setup-banner");
+          if (banner) banner.classList.remove("hidden");
+          return false;
+        }
+        throw err;
+      }
+    } else {
+      chatConfig = { configured: true };
+    }
+
     sbSessionInfo = {
       supabaseUrl: tokenData.supabaseUrl,
       supabaseAnonKey: tokenData.supabaseAnonKey,
@@ -182,9 +225,12 @@
     }
 
     if (sbRefreshTimer) clearTimeout(sbRefreshTimer);
-    const refreshMs = Math.max(60 * 1000, ((tokenData.ttlSeconds || 3300) - 240) * 1000);
+    const expMs = tokenData.expiresAt
+      ? new Date(tokenData.expiresAt).getTime() - Date.now()
+      : (tokenData.ttlSeconds || 3300) * 1000;
+    const refreshMs = Math.max(60 * 1000, expMs - 240 * 1000);
     sbRefreshTimer = setTimeout(() => {
-      initSupabaseTransport().catch(() => {});
+      initSupabaseTransport({ forceRefresh: true }).catch(() => {});
     }, refreshMs);
 
     sbTransport = {
@@ -198,33 +244,47 @@
         if (beforeCreatedAt) q = q.lt("created_at", beforeCreatedAt);
         if (afterCreatedAt) q = q.gt("created_at", afterCreatedAt);
         const { data, error } = await q;
-        if (error) throw new Error(error.message || "Gagal memuat pesan terenkripsi dari Supabase.");
+        if (error) {
+          const msg = String(error.message || "");
+          if (/infinite recursion/i.test(msg)) {
+            throw new Error(
+              "Policy RLS Supabase chat_room_members perlu diperbarui. Jalankan scripts/supabase-fix-rls-recursion.sql di Supabase SQL Editor."
+            );
+          }
+          throw new Error(msg || "Gagal memuat pesan terenkripsi dari Supabase.");
+        }
         return data || [];
       },
 
       async insertMessage(encryptedPacket) {
-        const { data, error } = await client
-          .from("chat_messages")
-          .insert({
-            id: encryptedPacket.id,
-            conversation_id: encryptedPacket.conversationId,
-            sender_uuid: encryptedPacket.senderUuid,
-            sender_device_id: encryptedPacket.senderDeviceId,
-            encryption_version: encryptedPacket.encryptionVersion || 1,
-            ciphertext: encryptedPacket.ciphertext,
-            content_iv: encryptedPacket.contentIv,
-            aad: encryptedPacket.aad,
-            sender_signature: encryptedPacket.senderSignature,
-            device_envelopes: encryptedPacket.deviceEnvelopes,
-            has_media: Boolean(encryptedPacket.hasMedia),
-            media_ref_uuid: encryptedPacket.mediaRefUuid || null
-          })
-          .select("*")
-          .single();
+        const nowIso = new Date().toISOString();
+        const { error } = await client.from("chat_messages").insert({
+          id: encryptedPacket.id,
+          conversation_id: encryptedPacket.conversationId,
+          sender_uuid: encryptedPacket.senderUuid,
+          sender_device_id: encryptedPacket.senderDeviceId,
+          encryption_version: encryptedPacket.encryptionVersion || 1,
+          ciphertext: encryptedPacket.ciphertext,
+          content_iv: encryptedPacket.contentIv,
+          aad: encryptedPacket.aad,
+          sender_signature: encryptedPacket.senderSignature,
+          device_envelopes: encryptedPacket.deviceEnvelopes,
+          has_media: Boolean(encryptedPacket.hasMedia),
+          media_ref_uuid: encryptedPacket.mediaRefUuid || null
+        });
         if (error) {
-          throw new Error(error.message || "Pengiriman pesan ditolak oleh kebijakan RLS Supabase.");
+          const msg = String(error.message || "");
+          if (/infinite recursion/i.test(msg)) {
+            throw new Error(
+              "Policy RLS Supabase chat_room_members masih rekursif. Jalankan skrip scripts/supabase-fix-rls-recursion.sql satu kali di Supabase SQL Editor."
+            );
+          }
+          throw new Error(msg || "Pengiriman pesan ditolak oleh kebijakan RLS Supabase.");
         }
-        return data;
+        return {
+          id: encryptedPacket.id,
+          created_at: nowIso
+        };
       },
 
       async fetchPeerReadReceipt(convUuid, peerUuid) {
@@ -499,6 +559,25 @@
       : `<p class="font-body-sm text-body-sm text-on-surface-variant py-3 text-center">Belum ada permintaan terkirim.</p>`;
   }
 
+  function getChatListCacheKey() {
+    const uid = DuitKu.loadState()?.user?.id || "anon";
+    return `duitku_chat_lists_v1_${uid}`;
+  }
+
+  function hydrateCachedChatLists() {
+    try {
+      const raw = localStorage.getItem(getChatListCacheKey());
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed?.conversations)) conversations = parsed.conversations;
+      if (Array.isArray(parsed?.incomingRequests)) incomingRequests = parsed.incomingRequests;
+      if (Array.isArray(parsed?.outgoingRequests)) outgoingRequests = parsed.outgoingRequests;
+      updateBadges();
+      renderConversationsList();
+      renderRequestsList();
+    } catch (_) {}
+  }
+
   async function refreshAllLists() {
     const [convRes, reqRes] = await Promise.all([
       DuitKu.api.chat.listConversations(),
@@ -507,6 +586,12 @@
     conversations = convRes.conversations || [];
     incomingRequests = reqRes.incoming || [];
     outgoingRequests = reqRes.outgoing || [];
+    try {
+      localStorage.setItem(
+        getChatListCacheKey(),
+        JSON.stringify({ conversations, incomingRequests, outgoingRequests })
+      );
+    } catch (_) {}
     updateBadges();
     renderConversationsList();
     renderRequestsList();
@@ -1168,11 +1253,13 @@
         }
 
         const receiptHtml = isMine
-          ? `<span class="material-symbols-outlined text-[14px] ${
-              isReadByPeer ? "text-secondary-container" : "opacity-75"
-            }" title="${isReadByPeer ? "Dibaca" : "Terkirim Terenkripsi"}">${
-              isReadByPeer ? "done_all" : "check"
-            }</span>`
+          ? m.sending
+            ? `<span class="material-symbols-outlined text-[13px] opacity-65 animate-pulse" title="Mengirim ke Supabase...">schedule</span>`
+            : `<span class="material-symbols-outlined text-[14px] ${
+                isReadByPeer ? "text-secondary-container" : "opacity-75"
+              }" title="${isReadByPeer ? "Dibaca" : "Terkirim Terenkripsi"}">${
+                isReadByPeer ? "done_all" : "check"
+              }</span>`
           : "";
 
         return `
@@ -1291,15 +1378,32 @@
     const olderBtn = document.getElementById("btn-load-older-messages");
     if (olderBtn) olderBtn.classList.add("hidden");
 
+    // Pre-warm recipient & sender device key bundles in parallel so first message encrypts in ~2ms (0 Vercel wait!)
+    if (myPublicUuid && conv.peer?.publicUuid && window.DuitKuE2EE?.prefetchKeyBundles) {
+      window.DuitKuE2EE.prefetchKeyBundles(
+        myPublicUuid,
+        conv.peer.publicUuid,
+        conv.conversationUuid,
+        conv.state === "ACTIVE"
+      );
+    }
+
     if (sbTransport) {
       try {
         const deletedAfterIso = conv.deletedBeforeAt
           ? new Date(conv.deletedBeforeAt).toISOString()
           : null;
-        const rowsDesc = await sbTransport.fetchMessages(conv.conversationUuid, {
-          limit: PAGE_SIZE,
-          afterCreatedAt: deletedAfterIso
-        });
+        const [rowsDesc, peerRec] = await Promise.all([
+          sbTransport.fetchMessages(conv.conversationUuid, {
+            limit: PAGE_SIZE,
+            afterCreatedAt: deletedAfterIso
+          }),
+          conv.realtimePrivacy?.showReadReceipts
+            ? sbTransport
+                .fetchPeerReadReceipt(conv.conversationUuid, conv.peer.publicUuid)
+                .catch(() => null)
+            : Promise.resolve(null)
+        ]);
         const chronological = rowsDesc.slice().reverse();
         renderedMessages = await decryptAndNormalizeRows(chronological);
 
@@ -1307,14 +1411,8 @@
           olderBtn.classList.toggle("hidden", rowsDesc.length < PAGE_SIZE);
         }
 
-        if (conv.realtimePrivacy?.showReadReceipts) {
-          const peerRec = await sbTransport.fetchPeerReadReceipt(
-            conv.conversationUuid,
-            conv.peer.publicUuid
-          );
-          if (peerRec && peerRec.read_at) {
-            peerLastReadAt = peerRec.read_at;
-          }
+        if (peerRec && peerRec.read_at) {
+          peerLastReadAt = peerRec.read_at;
         }
       } catch (err) {
         DuitKu.showToast(err.message || "Gagal memuat riwayat pesan terenkripsi.", "warning");
@@ -1326,14 +1424,21 @@
             return;
           }
           const msgId = String(newRow.id || "").toLowerCase();
-          if (renderedMessages.some((m) => m.id === msgId)) return;
+          const existingOwn = renderedMessages.find((m) => m.id === msgId);
+          if (existingOwn) {
+            if (existingOwn.sending) {
+              existingOwn.sending = false;
+              renderMessageStream(false);
+            }
+            return;
+          }
           const [item] = await decryptAndNormalizeRows([newRow]);
           renderedMessages.push(item);
           peerIsTyping = false;
           updateThreadHeaderUi();
           renderMessageStream(true);
           if (item.senderUuid !== myPublicUuid) {
-            await markActiveThreadReadIfNeeded({ immediateApiSync: false });
+            markActiveThreadReadIfNeeded({ immediateApiSync: false });
           }
         },
         onReadReceipt(receiptRow) {
@@ -1370,7 +1475,7 @@
 
     renderMessageStream(true);
     if (conv.unreadCount > 0) {
-      await markActiveThreadReadIfNeeded({ immediateApiSync: true });
+      markActiveThreadReadIfNeeded({ immediateApiSync: true });
     }
   }
 
@@ -1586,54 +1691,58 @@
     const hasStagedMedia = Boolean(stagedMedia);
     if (!rawText && !hasStagedMedia) return;
 
-    DuitKu.form.setButtonLoading(btn, true, "...");
+    const targetConv = activeConv;
+    const convUuid = targetConv.conversationUuid;
+    let optimisticItem = null;
+
+    if (hasStagedMedia) {
+      DuitKu.form.setButtonLoading(btn, true, "...");
+    }
+
     try {
       let mediaEnvelope = null;
       if (hasStagedMedia) {
-        mediaEnvelope = await uploadAndConfirmStagedMedia(activeConv.conversationUuid);
+        mediaEnvelope = await uploadAndConfirmStagedMedia(convUuid);
+      }
+
+      // Immediately clear composer input for instant WhatsApp/Telegram-grade typing responsiveness
+      if (input) input.value = "";
+      if (hasStagedMedia) {
+        clearStagedMedia({ cancelInFlight: false });
+        DuitKu.form.setButtonLoading(btn, false);
       }
 
       const msgUuid = crypto.randomUUID().toLowerCase();
-      const allowClaimOpk = activeConv.state === "ACTIVE";
+      const sentAtIso = new Date().toISOString();
+      const localPayloadObj = {
+        v: 1,
+        kind: mediaEnvelope ? mediaEnvelope.kind : "text",
+        text: rawText,
+        media: mediaEnvelope || undefined,
+        sentAt: sentAtIso
+      };
+
+      const allowClaimOpk = targetConv.state === "ACTIVE";
       const packet = await DuitKuE2EE.encryptMessageForConversation({
-        convUuid: activeConv.conversationUuid,
+        convUuid,
         msgUuid,
         senderUuid: myPublicUuid,
-        peerUuid: activeConv.peer.publicUuid,
-        payloadObj: {
-          kind: mediaEnvelope ? mediaEnvelope.kind : "text",
-          text: rawText,
-          media: mediaEnvelope || undefined,
-          sentAt: new Date().toISOString()
-        },
+        peerUuid: targetConv.peer.publicUuid,
+        payloadObj: localPayloadObj,
         allowClaimOpk
       });
       packet.hasMedia = Boolean(mediaEnvelope);
       packet.mediaRefUuid = mediaEnvelope ? mediaEnvelope.mediaUuid : null;
 
-      const insertedRow = await sbTransport.insertMessage(packet);
-
-      const shouldNotifyApi = shouldDispatchVercelNotifyPing(activeConv);
-      let notifyRes = null;
-      if (shouldNotifyApi) {
-        notifyRes = await DuitKu.api.chat.notifyMessage(activeConv.conversationUuid, {
-          messageId: packet.id,
-          hasMedia: Boolean(mediaEnvelope)
-        });
-      }
-
-      if (input) input.value = "";
-      if (hasStagedMedia) {
-        clearStagedMedia({ cancelInFlight: false });
-      }
-      if (notifyRes && notifyRes.conversation) {
-        activeConv = notifyRes.conversation;
-        updateThreadHeaderUi();
-      }
-
-      if (!renderedMessages.some((m) => m.id === packet.id)) {
-        const [decItem] = await decryptAndNormalizeRows([
-          insertedRow || {
+      // Render optimistic bubble immediately (~3ms) without re-decrypting our own ciphertext!
+      if (activeConv && activeConv.conversationUuid === convUuid && !renderedMessages.some((m) => m.id === packet.id)) {
+        optimisticItem = {
+          id: packet.id,
+          createdAt: sentAtIso,
+          senderUuid: myPublicUuid,
+          sending: true,
+          decrypted: { ok: true, payload: localPayloadObj },
+          raw: {
             id: packet.id,
             conversation_id: packet.conversationId,
             sender_uuid: packet.senderUuid,
@@ -1645,22 +1754,61 @@
             device_envelopes: packet.deviceEnvelopes,
             has_media: Boolean(mediaEnvelope),
             media_ref_uuid: mediaEnvelope ? mediaEnvelope.mediaUuid : null,
-            created_at: new Date().toISOString()
+            created_at: sentAtIso
           }
-        ]);
-        renderedMessages.push(decItem);
+        };
+        renderedMessages.push(optimisticItem);
         renderMessageStream(true);
       }
 
+      await sbTransport.insertMessage(packet);
+
+      if (optimisticItem) {
+        optimisticItem.sending = false;
+        if (activeConv && activeConv.conversationUuid === convUuid) {
+          renderMessageStream(false);
+        }
+      }
+
+      targetConv.lastMessageAt = sentAtIso;
+      renderConversationsList();
+
+      // Non-blocking background wake/quota sync to Vercel API (never freezes the chat UI!)
+      const shouldNotifyApi = shouldDispatchVercelNotifyPing(targetConv);
       if (shouldNotifyApi) {
-        await refreshAllLists();
-      } else {
-        activeConv.lastMessageAt = new Date().toISOString();
-        renderConversationsList();
+        DuitKu.api.chat
+          .notifyMessage(convUuid, {
+            messageId: packet.id,
+            hasMedia: Boolean(mediaEnvelope)
+          })
+          .then((notifyRes) => {
+            if (notifyRes && notifyRes.conversation) {
+              if (activeConv && activeConv.conversationUuid === convUuid) {
+                activeConv = notifyRes.conversation;
+                updateThreadHeaderUi();
+              }
+            }
+            if (targetConv.state !== "ACTIVE") {
+              refreshAllLists().catch(() => {});
+            }
+          })
+          .catch(() => {});
       }
     } catch (err) {
       isUploadingMedia = false;
       activeUploadAbort = null;
+
+      // Roll back optimistic bubble & restore unsent input text so user never loses what they typed
+      if (optimisticItem) {
+        renderedMessages = renderedMessages.filter((m) => m.id !== optimisticItem.id);
+        if (activeConv && activeConv.conversationUuid === convUuid) {
+          renderMessageStream(false);
+        }
+      }
+      if (input && !input.value && rawText) {
+        input.value = rawText;
+      }
+
       updateThreadHeaderUi();
       if (err && err.isAborted) {
         DuitKu.showToast("Unggahan media terenkripsi dibatalkan.", "info");
@@ -1677,7 +1825,7 @@
         DuitKu.showToast(
           err.message || "Gagal mengenkripsi atau mengirim pesan.",
           "error",
-          5000
+          6000
         );
       }
     } finally {
@@ -2454,26 +2602,45 @@
       } catch (_) {}
     }
 
-    // Initialize Authenticated Session, E2EE Device Keys, & Transport
+    // Initialize Authenticated Session, E2EE Device Keys, & Transport with Zero Sequential Waterfalls
     try {
-      const [meBundle, cfg] = await Promise.all([
-        DuitKu.api.social.getMe(),
-        DuitKu.api.chat.getConfig()
-      ]);
-      mySocial = meBundle;
-      myPublicUuid = meBundle.profile.publicUuid;
-      chatConfig = cfg || { configured: false };
+      // 0ms instant inbox & identity hydration from local snapshot
+      const cachedSoc = DuitKu.loadState()?.socialSummary || {};
+      if (cachedSoc.publicUuid) {
+        myPublicUuid = String(cachedSoc.publicUuid).toLowerCase();
+      }
+      hydrateCachedChatLists();
 
-      const dev = await DuitKuE2EE.ensureDeviceInitialized(myPublicUuid);
+      const listsPromise = refreshAllLists();
+      const mePromise = DuitKu.api.social.getMe();
+
+      // If publicUuid is already cached locally, kick off E2EE device check & Supabase transport immediately in parallel!
+      let earlyDevicePromise = null;
+      let earlySbPromise = null;
+      if (myPublicUuid) {
+        earlyDevicePromise = DuitKuE2EE.ensureDeviceInitialized(myPublicUuid);
+        earlySbPromise = initSupabaseTransport();
+      }
+
+      const meBundle = await mePromise;
+      mySocial = meBundle;
+      myPublicUuid = String(meBundle.profile.publicUuid || "").toLowerCase();
+
+      const [dev] = await Promise.all([
+        earlyDevicePromise || DuitKuE2EE.ensureDeviceInitialized(myPublicUuid),
+        earlySbPromise || initSupabaseTransport(),
+        listsPromise
+      ]);
+
       myDeviceUuid = dev.deviceUuid;
       const pillText = document.getElementById("e2ee-device-pill-text");
       if (pillText) {
         pillText.textContent = `Kunci E2EE Aktif • #${myDeviceUuid.slice(0, 6)}`;
       }
+      updateThreadHeaderUi();
 
-      await initSupabaseTransport();
-      await loadStaffOfficialControlsIfEligible();
-      await refreshAllLists();
+      // Non-blocking staff restriction check
+      loadStaffOfficialControlsIfEligible();
 
       const params = new URLSearchParams(location.search);
       const withParam = params.get("with");
@@ -2483,9 +2650,17 @@
         await openConversationWithTarget(withParam);
       } else if (convParam) {
         history.replaceState({}, "", "chat.html");
-        const res = await DuitKu.api.chat.getConversation(convParam);
-        if (res.conversation) {
-          await openConversationByObject(res.conversation);
+        const cachedConv =
+          conversations.find((c) => c.conversationUuid === convParam) ||
+          incomingRequests.find((c) => c.conversationUuid === convParam) ||
+          outgoingRequests.find((c) => c.conversationUuid === convParam);
+        if (cachedConv) {
+          await openConversationByObject(cachedConv);
+        } else {
+          const res = await DuitKu.api.chat.getConversation(convParam);
+          if (res.conversation) {
+            await openConversationByObject(res.conversation);
+          }
         }
       }
     } catch (err) {

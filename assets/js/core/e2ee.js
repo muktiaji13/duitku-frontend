@@ -211,10 +211,17 @@
       });
     }
 
+    const masterKeyMemCache = new Map();
+    const recordMemCache = new Map();
+
     async function getOrCreateMasterKey(userUuid) {
       const mkId = `mk:${userUuid}`;
+      if (masterKeyMemCache.has(mkId)) return masterKeyMemCache.get(mkId);
       const existing = await idbGet(STORE_MASTER, mkId);
-      if (existing) return existing;
+      if (existing) {
+        masterKeyMemCache.set(mkId, existing);
+        return existing;
+      }
       // Non-extractable AES-256-GCM Master Wrapping CryptoKey (`extractable: false`)
       const masterKey = await cryptoApi.subtle.generateKey(
         { name: "AES-GCM", length: 256 },
@@ -222,6 +229,7 @@
         ["encrypt", "decrypt"]
       );
       await idbPut(STORE_MASTER, mkId, masterKey);
+      masterKeyMemCache.set(mkId, masterKey);
       return masterKey;
     }
 
@@ -229,6 +237,9 @@
       async getEncryptedRecord(userUuid, recordKey) {
         const uid = String(userUuid).toLowerCase();
         const fullKey = `${uid}:${recordKey}`;
+        if (recordMemCache.has(fullKey)) {
+          return JSON.parse(recordMemCache.get(fullKey));
+        }
         const stored = await idbGet(STORE_RECORDS, fullKey);
         if (!stored || !stored.iv || !stored.ct) return null;
         try {
@@ -243,7 +254,9 @@
             masterKey,
             fromBase64Url(stored.ct)
           );
-          return JSON.parse(textDecoder.decode(ptBuf));
+          const jsonStr = textDecoder.decode(ptBuf);
+          recordMemCache.set(fullKey, jsonStr);
+          return JSON.parse(jsonStr);
         } catch (_) {
           return null;
         }
@@ -251,10 +264,12 @@
       async putEncryptedRecord(userUuid, recordKey, dataObj) {
         const uid = String(userUuid).toLowerCase();
         const fullKey = `${uid}:${recordKey}`;
+        const jsonStr = JSON.stringify(dataObj);
+        recordMemCache.set(fullKey, jsonStr);
         const masterKey = await getOrCreateMasterKey(uid);
         const iv = cryptoApi.getRandomValues(new Uint8Array(12));
         const aad = textEncoder.encode(`duitku-vault-v1:${fullKey}`);
-        const ptBytes = textEncoder.encode(JSON.stringify(dataObj));
+        const ptBytes = textEncoder.encode(jsonStr);
         const ctBuf = await cryptoApi.subtle.encrypt(
           {
             name: "AES-GCM",
@@ -271,7 +286,9 @@
       },
       async deleteEncryptedRecord(userUuid, recordKey) {
         const uid = String(userUuid).toLowerCase();
-        await idbDelete(STORE_RECORDS, `${uid}:${recordKey}`);
+        const fullKey = `${uid}:${recordKey}`;
+        recordMemCache.delete(fullKey);
+        await idbDelete(STORE_RECORDS, fullKey);
       }
     };
   }
@@ -359,8 +376,72 @@
         : createIndexedDbVaultStorage(cryptoApi));
     const api = options.apiAdapter || createDefaultApiAdapter();
     const defaultDevInfo = options.deviceInfo || detectDefaultDeviceInfo();
+    const keyBundleCacheTtlMs = Math.max(0, Number(options.keyBundleCacheTtlMs) || 0);
 
     const initLocks = new Map();
+    const initializedDevicesCache = new Map(); // userUuid -> { result, spkCreatedAt }
+    const keyBundleCache = new Map(); // `${targetUuid}:${claimFlag}` -> { bundle, expiresAt }
+    const keyBundleInflight = new Map();
+
+    function invalidateKeyBundleCache(targetUuid = null) {
+      if (!targetUuid) {
+        keyBundleCache.clear();
+        return;
+      }
+      const clean = String(targetUuid).trim().toLowerCase();
+      keyBundleCache.delete(`${clean}:0`);
+      keyBundleCache.delete(`${clean}:1`);
+    }
+
+    async function fetchKeyBundleCached(targetUuid, claimOpk = false) {
+      const clean = String(targetUuid || "").trim().toLowerCase();
+      const claimFlag = claimOpk ? "1" : "0";
+      const cacheKey = `${clean}:${claimFlag}`;
+
+      // When claimOpk is false (ratchet session already exists), serve from short-lived cache if enabled
+      if (!claimOpk && keyBundleCacheTtlMs > 0) {
+        const hit = keyBundleCache.get(`${clean}:0`) || keyBundleCache.get(`${clean}:1`);
+        if (hit && hit.expiresAt > Date.now()) {
+          return hit.bundle;
+        }
+      } else if (claimOpk && keyBundleCacheTtlMs > 0) {
+        const hitOpk = keyBundleCache.get(`${clean}:1`);
+        if (hitOpk && hitOpk.expiresAt > Date.now()) {
+          // Consume cached OPK bundle once, then downgrade cache entry to non-OPK (`:0`) so OPK isn't reused
+          keyBundleCache.delete(`${clean}:1`);
+          const stripped = Object.assign({}, hitOpk.bundle, {
+            devices: (hitOpk.bundle?.devices || []).map((d) => Object.assign({}, d, { opk: null }))
+          });
+          keyBundleCache.set(`${clean}:0`, {
+            bundle: stripped,
+            expiresAt: hitOpk.expiresAt
+          });
+          return hitOpk.bundle;
+        }
+      }
+
+      if (keyBundleInflight.has(cacheKey)) {
+        return keyBundleInflight.get(cacheKey);
+      }
+
+      const p = (async () => {
+        const bundle = await api.getKeyBundles(clean, Boolean(claimOpk));
+        if (keyBundleCacheTtlMs > 0 && bundle) {
+          keyBundleCache.set(cacheKey, {
+            bundle,
+            expiresAt: Date.now() + keyBundleCacheTtlMs
+          });
+        }
+        return bundle;
+      })();
+
+      keyBundleInflight.set(cacheKey, p);
+      try {
+        return await p;
+      } finally {
+        keyBundleInflight.delete(cacheKey);
+      }
+    }
 
     async function sha256Bytes(bytes) {
       const digest = await subtle.digest("SHA-256", toUint8Array(bytes));
@@ -595,6 +676,14 @@
         throw new Error("userUuid wajib tersedia untuk inisialisasi kunci E2EE.");
       }
 
+      if (!opts.forceNewDevice && initializedDevicesCache.has(userUuid)) {
+        const memo = initializedDevicesCache.get(userUuid);
+        if (Date.now() - Number(memo.spkCreatedAt || 0) <= SPK_ROTATE_INTERVAL_MS) {
+          return memo.result;
+        }
+        initializedDevicesCache.delete(userUuid);
+      }
+
       if (initLocks.has(userUuid)) {
         return initLocks.get(userUuid);
       }
@@ -675,7 +764,7 @@
           await api.replenishPreKeys(identity.deviceUuid, gen.publicBatch);
         }
 
-        return {
+        const result = {
           deviceUuid: identity.deviceUuid,
           deviceLabel: identity.deviceLabel,
           platform: identity.platform,
@@ -683,6 +772,12 @@
           ikDhPubJwk: identity.ikDhPubJwk,
           spkId: identity.spkId
         };
+        initializedDevicesCache.set(userUuid, {
+          result,
+          spkCreatedAt: Number(identity.spkCreatedAt || Date.now())
+        });
+        invalidateKeyBundleCache(userUuid);
+        return result;
       })();
 
       initLocks.set(userUuid, promise);
@@ -897,14 +992,26 @@
       const cleanMsgId = String(msgUuid || cryptoApi.randomUUID()).trim().toLowerCase();
 
       await ensureDeviceInitialized(cleanSender);
-      const identity = await vault.getEncryptedRecord(cleanSender, "identity");
+      const [identity, existingOutSessions] = await Promise.all([
+        vault.getEncryptedRecord(cleanSender, "identity"),
+        vault.getEncryptedRecord(cleanSender, `out_sessions:${cleanConv}`)
+      ]);
       if (!identity) {
         throw new Error("Identitas perangkat E2EE lokal tidak ditemukan.");
       }
 
-      // Fetch active device key bundles for recipient AND sender's own sibling devices
-      const peerBundle = await api.getKeyBundles(cleanPeer, Boolean(allowClaimOpk));
-      const selfBundle = await api.getKeyBundles(cleanSender, true);
+      // Only claim a One-Time Pre-Key when we don't already have an active outbound ratchet session!
+      const hasExistingSession =
+        existingOutSessions &&
+        typeof existingOutSessions === "object" &&
+        Object.keys(existingOutSessions).length > 0;
+      const shouldClaimPeerOpk = Boolean(allowClaimOpk && !hasExistingSession);
+
+      // Fetch active device key bundles for recipient AND sender's sibling devices concurrently
+      const [peerBundle, selfBundle] = await Promise.all([
+        fetchKeyBundleCached(cleanPeer, shouldClaimPeerOpk),
+        fetchKeyBundleCached(cleanSender, !hasExistingSession)
+      ]);
 
       const peerPinner = await pinAndResolvePeerDeviceKeys(cleanSender, cleanPeer);
       const peerDevices = Array.isArray(peerBundle?.devices) ? peerBundle.devices : [];
@@ -1443,6 +1550,7 @@
       };
 
       const saved = await api.putKeyBackup(payload);
+      invalidateKeyBundleCache(userUuid);
       return {
         ok: true,
         recoveryPubJwk: recKey.pubJwk,
@@ -1505,12 +1613,30 @@
       }
 
       // Ensure this device also has its own fresh deviceUuid registered
+      initializedDevicesCache.delete(userUuid);
+      invalidateKeyBundleCache(userUuid);
       const dev = await ensureDeviceInitialized(userUuid);
       return {
         ok: true,
         deviceUuid: dev.deviceUuid,
         restoredHistoricalKeyCount: Object.keys(parsed.historicalMsgKeys || {}).length
       };
+    }
+
+    async function prefetchKeyBundles(rawSenderUuid, rawPeerUuid, convUuid = "", allowClaimOpk = true) {
+      const cleanSender = String(rawSenderUuid || "").trim().toLowerCase();
+      const cleanPeer = String(rawPeerUuid || "").trim().toLowerCase();
+      if (!cleanSender || !cleanPeer) return;
+      const cleanConv = String(convUuid || "").trim().toLowerCase();
+      const existingOut = cleanConv
+        ? await vault.getEncryptedRecord(cleanSender, `out_sessions:${cleanConv}`)
+        : null;
+      const hasExisting =
+        existingOut && typeof existingOut === "object" && Object.keys(existingOut).length > 0;
+      await Promise.all([
+        fetchKeyBundleCached(cleanPeer, Boolean(allowClaimOpk && !hasExisting)),
+        fetchKeyBundleCached(cleanSender, !hasExisting)
+      ]).catch(() => {});
     }
 
     return {
@@ -1520,6 +1646,8 @@
       buildMessageAad,
       ensureDeviceInitialized,
       getLocalDeviceUuid,
+      invalidateKeyBundleCache,
+      prefetchKeyBundles,
       encryptMessageForConversation,
       decryptMessageRow,
       computeSafetyNumber,
@@ -1532,7 +1660,7 @@
   let defaultBrowserInstance = null;
   function getDefaultInstance() {
     if (!defaultBrowserInstance) {
-      defaultBrowserInstance = createE2eeEngine();
+      defaultBrowserInstance = createE2eeEngine({ keyBundleCacheTtlMs: 60000 });
     }
     return defaultBrowserInstance;
   }
@@ -1549,6 +1677,8 @@
     createE2eeEngine,
     ensureDeviceInitialized: (...args) => getDefaultInstance().ensureDeviceInitialized(...args),
     getLocalDeviceUuid: (...args) => getDefaultInstance().getLocalDeviceUuid(...args),
+    invalidateKeyBundleCache: (...args) => getDefaultInstance().invalidateKeyBundleCache(...args),
+    prefetchKeyBundles: (...args) => getDefaultInstance().prefetchKeyBundles(...args),
     encryptMessageForConversation: (...args) =>
       getDefaultInstance().encryptMessageForConversation(...args),
     decryptMessageRow: (...args) => getDefaultInstance().decryptMessageRow(...args),
