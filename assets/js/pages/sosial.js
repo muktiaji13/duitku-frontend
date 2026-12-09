@@ -6,10 +6,41 @@
   let inspectedUuid = null;
 
   // Phases 5 & 6: Story & Expense Recap Studio State
+  const STORY_CHROME_PREFS_KEY = "duitku_story_chrome_prefs_v1";
+
+  function loadSavedStoryChromePrefs() {
+    try {
+      const raw = localStorage.getItem(STORY_CHROME_PREFS_KEY);
+      if (!raw) return { showProfileHeader: true, showWatermark: true };
+      const parsed = JSON.parse(raw);
+      return {
+        showProfileHeader: parsed?.showProfileHeader !== false,
+        showWatermark: parsed?.showWatermark !== false
+      };
+    } catch (_) {
+      return { showProfileHeader: true, showWatermark: true };
+    }
+  }
+
+  function saveStoryChromePrefs(showProfileHeader, showWatermark) {
+    try {
+      localStorage.setItem(
+        STORY_CHROME_PREFS_KEY,
+        JSON.stringify({
+          showProfileHeader: Boolean(showProfileHeader),
+          showWatermark: Boolean(showWatermark)
+        })
+      );
+    } catch (_) {}
+  }
+
+  const initialChromePrefs = loadSavedStoryChromePrefs();
   let storyRings = [];
   let creatorState = {
     templateType: "EXPENSE_RECAP",
     themeKey: "emerald_mint",
+    showProfileHeader: initialChromePrefs.showProfileHeader,
+    showWatermark: initialChromePrefs.showWatermark,
     recapPeriod: "TODAY",
     recapDisplayMode: "FULL",
     recapCaption: "",
@@ -656,6 +687,16 @@
   function buildCurrentCreatorStorySpec() {
     const p = myBundle?.profile || {};
     const st = DuitKu.loadState();
+    const fallbackUser = st?.user || {};
+    const fallbackSoc = st?.socialSummary || {};
+    const effectiveUsername = p.username || fallbackSoc.username || "pengguna";
+    const effectiveDisplayName = p.displayName || fallbackUser.name || "Pengguna DuitKu";
+    const effectiveAvatarUrl = p.avatarUrl || fallbackUser.avatarUrl || "";
+    const effectiveVerifiedRole =
+      p.verifiedRole !== undefined ? p.verifiedRole : fallbackSoc.verifiedRole || null;
+    const showProfileHeader = creatorState.showProfileHeader !== false;
+    const showWatermark = creatorState.showWatermark !== false;
+
     const txs = Array.isArray(st?.transactions) ? st.transactions : [];
     const tpl = creatorState.templateType;
     let payload = {};
@@ -702,9 +743,9 @@
       };
     } else if (tpl === "PROFILE_CARD") {
       payload = {
-        username: p.username || "pengguna",
-        displayName: p.displayName || "Pengguna DuitKu",
-        verifiedRole: p.verifiedRole || null,
+        username: effectiveUsername,
+        displayName: effectiveDisplayName,
+        verifiedRole: effectiveVerifiedRole,
         bio: p.bio || "",
         inviteText: creatorState.profileInvite
       };
@@ -722,25 +763,82 @@
       };
     }
 
+    payload.showProfileHeader = showProfileHeader;
+    payload.showWatermark = showWatermark;
+
     return {
       templateType: tpl,
       themeKey: creatorState.themeKey,
+      showProfileHeader,
+      showWatermark,
       payload,
       localPhotoPreviewUrl: creatorState.stagedPhoto?.previewUrl || null,
       author: {
-        username: p.username || "pengguna",
-        displayName: p.displayName || "Pengguna DuitKu",
-        avatarUrl: p.avatarUrl || "",
-        verifiedRole: p.verifiedRole || null
+        username: effectiveUsername,
+        displayName: effectiveDisplayName,
+        avatarUrl: effectiveAvatarUrl,
+        verifiedRole: effectiveVerifiedRole
       }
     };
   }
 
-  async function refreshCreatorCanvasPreview() {
+  let previewRafId = 0;
+  let previewInFlight = false;
+  let previewNeedsRerun = false;
+
+  async function runCreatorCanvasPreviewNow() {
     const canvas = document.getElementById("story-creator-canvas");
     if (!canvas || !window.DuitKuStoryEngine) return;
-    const spec = buildCurrentCreatorStorySpec();
-    await DuitKuStoryEngine.renderStoryToCanvas(canvas, spec);
+    if (previewInFlight) {
+      previewNeedsRerun = true;
+      return;
+    }
+    previewInFlight = true;
+    try {
+      do {
+        previewNeedsRerun = false;
+        const spec = buildCurrentCreatorStorySpec();
+        await DuitKuStoryEngine.renderStoryToCanvas(canvas, spec, { previewScale: 0.5 });
+      } while (previewNeedsRerun);
+    } finally {
+      previewInFlight = false;
+    }
+  }
+
+  function scheduleCreatorCanvasPreview() {
+    if (previewRafId) return;
+    const raf = window.requestAnimationFrame || ((cb) => setTimeout(cb, 16));
+    previewRafId = raf(() => {
+      previewRafId = 0;
+      runCreatorCanvasPreviewNow();
+    });
+  }
+
+  function syncCreatorChromeControls() {
+    const hdrChk = document.getElementById("toggle-story-show-header");
+    const wmkChk = document.getElementById("toggle-story-show-watermark");
+    if (hdrChk) hdrChk.checked = creatorState.showProfileHeader !== false;
+    if (wmkChk) wmkChk.checked = creatorState.showWatermark !== false;
+  }
+
+  function syncCreatorThemeSwatches() {
+    document.querySelectorAll(".story-theme-btn").forEach((btn) => {
+      const act = btn.getAttribute("data-story-theme") === creatorState.themeKey;
+      btn.classList.toggle("ring-2", act);
+      btn.classList.toggle("ring-offset-2", act);
+      btn.classList.toggle("ring-secondary", act);
+    });
+  }
+
+  function syncRecapPeriodButtons() {
+    document.querySelectorAll("[data-recap-period]").forEach((btn) => {
+      const act = btn.getAttribute("data-recap-period") === creatorState.recapPeriod;
+      btn.className = `py-2 px-2.5 rounded-xl font-label-sm text-[11px] font-bold text-center transition-colors ${
+        act
+          ? "bg-secondary-container text-primary ring-1 ring-secondary/40"
+          : "bg-surface-container-low text-on-surface-variant hover:text-primary"
+      }`;
+    });
   }
 
   function renderCreatorDynamicFields() {
@@ -756,12 +854,8 @@
         : "story-tpl-chip px-3 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface-variant font-label-sm text-[11px] font-bold shrink-0";
     });
 
-    document.querySelectorAll(".story-theme-btn").forEach((btn) => {
-      const act = btn.getAttribute("data-story-theme") === creatorState.themeKey;
-      btn.classList.toggle("ring-2", act);
-      btn.classList.toggle("ring-offset-2", act);
-      btn.classList.toggle("ring-secondary", act);
-    });
+    syncCreatorThemeSwatches();
+    syncCreatorChromeControls();
 
     if (tpl === "EXPENSE_RECAP") {
       const periods = [
@@ -904,7 +998,7 @@
         </div>`;
     }
 
-    refreshCreatorCanvasPreview();
+    scheduleCreatorCanvasPreview();
   }
 
   function syncVisibilityDropdownWithPrivacy() {
@@ -1010,6 +1104,7 @@
       });
 
       if (creatorState.stagedPhoto?.previewUrl) {
+        DuitKuStoryEngine?.evictCachedImage?.(creatorState.stagedPhoto.previewUrl);
         URL.revokeObjectURL(creatorState.stagedPhoto.previewUrl);
         creatorState.stagedPhoto = null;
       }
@@ -1178,11 +1273,80 @@
     renderActiveStoryInViewer();
   }
 
+  function getSocialCacheKey(suffix) {
+    const uid = DuitKu.loadState()?.user?.id || "anon";
+    return `duitku_soc_${suffix}_v1_${uid}`;
+  }
+
+  function hydrateInstantSocialSnapshot() {
+    const st = DuitKu.loadState();
+    try {
+      const cachedBundle = JSON.parse(localStorage.getItem(getSocialCacheKey("bundle")) || "null");
+      if (cachedBundle && cachedBundle.profile) {
+        myBundle = cachedBundle;
+      }
+    } catch (_) {}
+
+    if (!myBundle && st?.user) {
+      const soc = st.socialSummary || {};
+      myBundle = {
+        profile: {
+          publicUuid: soc.publicUuid || "",
+          username: soc.username || "pengguna",
+          displayName: st.user.name || "Pengguna",
+          avatarUrl: st.user.avatarUrl || "",
+          bio: "",
+          isPrivate: soc.isPrivate !== false,
+          isDiscoverable: true,
+          systemRole: soc.systemRole || "USER",
+          verifiedRole: soc.verifiedRole || null
+        },
+        counts: {
+          followers: 0,
+          following: 0,
+          pendingIncoming: Number(soc.pendingFollowRequests) || 0,
+          pendingOutgoing: 0,
+          blockedUsers: 0
+        },
+        privacy: {}
+      };
+    }
+
+    try {
+      const cachedRings = JSON.parse(localStorage.getItem(getSocialCacheKey("rings")) || "null");
+      if (Array.isArray(cachedRings)) {
+        storyRings = cachedRings;
+      }
+    } catch (_) {}
+
+    if (myBundle) renderHeroSummary();
+    renderStoryRingsBar();
+  }
+
   async function refreshAllSocialViews() {
     try {
-      myBundle = await DuitKu.api.social.getMe();
+      const [freshBundle, feedRes] = await Promise.all([
+        DuitKu.api.social.getMe(),
+        DuitKu.api.stories.getFeed().catch(() => ({ rings: [] }))
+      ]);
+      myBundle = freshBundle;
+      storyRings = Array.isArray(feedRes?.rings) ? feedRes.rings : [];
+
+      try {
+        localStorage.setItem(getSocialCacheKey("bundle"), JSON.stringify(myBundle));
+        localStorage.setItem(getSocialCacheKey("rings"), JSON.stringify(storyRings));
+      } catch (_) {}
+
       renderHeroSummary();
-      await loadStoriesFeed();
+      renderStoryRingsBar();
+
+      // If Story Creator modal is currently open, refresh preview & visibility options with fresh profile/avatar
+      const creatorModal = document.getElementById("modal-story-creator");
+      if (creatorModal && !creatorModal.classList.contains("hidden")) {
+        syncVisibilityDropdownWithPrivacy();
+        scheduleCreatorCanvasPreview();
+      }
+
       const q = document.getElementById("social-search-input")?.value || "";
       if (activeTab === "search" && q.trim()) {
         await executeSearch(q);
@@ -1616,14 +1780,28 @@
       const sw = e.target.closest("[data-story-theme]");
       if (!sw) return;
       creatorState.themeKey = sw.getAttribute("data-story-theme") || "emerald_mint";
-      renderCreatorDynamicFields();
+      syncCreatorThemeSwatches();
+      scheduleCreatorCanvasPreview();
+    });
+
+    document.getElementById("toggle-story-show-header")?.addEventListener("change", (e) => {
+      creatorState.showProfileHeader = Boolean(e.target.checked);
+      saveStoryChromePrefs(creatorState.showProfileHeader, creatorState.showWatermark);
+      scheduleCreatorCanvasPreview();
+    });
+
+    document.getElementById("toggle-story-show-watermark")?.addEventListener("change", (e) => {
+      creatorState.showWatermark = Boolean(e.target.checked);
+      saveStoryChromePrefs(creatorState.showProfileHeader, creatorState.showWatermark);
+      scheduleCreatorCanvasPreview();
     });
 
     document.getElementById("story-dynamic-fields")?.addEventListener("click", (e) => {
       const perBtn = e.target.closest("[data-recap-period]");
       if (perBtn) {
         creatorState.recapPeriod = perBtn.getAttribute("data-recap-period") || "TODAY";
-        renderCreatorDynamicFields();
+        syncRecapPeriodButtons();
+        scheduleCreatorCanvasPreview();
         return;
       }
       if (e.target.closest("#btn-pick-story-photo")) {
@@ -1655,7 +1833,7 @@
       else if (t.id === "inp-ann-body") creatorState.announceBody = val;
       else if (t.id === "inp-photo-head") creatorState.photoHeadline = val;
       else if (t.id === "inp-photo-cap") creatorState.photoCaption = val;
-      refreshCreatorCanvasPreview();
+      scheduleCreatorCanvasPreview();
     });
 
     document.getElementById("story-photo-file-input")?.addEventListener("change", async (e) => {
@@ -1663,6 +1841,7 @@
       if (!file || !window.DuitKuStoryEngine) return;
       try {
         if (creatorState.stagedPhoto?.previewUrl) {
+          DuitKuStoryEngine.evictCachedImage?.(creatorState.stagedPhoto.previewUrl);
           URL.revokeObjectURL(creatorState.stagedPhoto.previewUrl);
         }
         creatorState.stagedPhoto = await DuitKuStoryEngine.compressStoryPhotoFile(file);
@@ -1838,13 +2017,15 @@
       });
     });
 
-    refreshAllSocialViews().then(() => {
-      const params = new URLSearchParams(location.search);
-      const createTpl = params.get("createStory");
-      if (createTpl) {
-        history.replaceState({}, "", "sosial.html");
-        openStoryCreatorModal(createTpl.toUpperCase());
-      }
-    });
+    hydrateInstantSocialSnapshot();
+
+    const params = new URLSearchParams(location.search);
+    const createTpl = params.get("createStory");
+    if (createTpl) {
+      history.replaceState({}, "", "sosial.html");
+      openStoryCreatorModal(createTpl.toUpperCase());
+    }
+
+    refreshAllSocialViews();
   });
 })();

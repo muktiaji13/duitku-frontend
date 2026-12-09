@@ -298,36 +298,115 @@
     return lines;
   }
 
-  async function loadCorsSafeImage(url) {
-    if (!url || typeof fetch !== "function" || typeof Image === "undefined") return null;
+  const IMAGE_CACHE = new Map();
+  const INFLIGHT_IMAGE_LOADS = new Map();
+  const MAX_IMAGE_CACHE_ENTRIES = 24;
+
+  function cacheDecodedImage(url, img) {
+    if (!url || !img) return;
+    if (IMAGE_CACHE.has(url)) {
+      IMAGE_CACHE.delete(url);
+    } else if (IMAGE_CACHE.size >= MAX_IMAGE_CACHE_ENTRIES) {
+      const oldestKey = IMAGE_CACHE.keys().next().value;
+      if (oldestKey) IMAGE_CACHE.delete(oldestKey);
+    }
+    IMAGE_CACHE.set(url, img);
+  }
+
+  function evictCachedImage(url) {
+    if (!url) return;
+    IMAGE_CACHE.delete(url);
+    INFLIGHT_IMAGE_LOADS.delete(url);
+  }
+
+  function isImageTaintFree(img) {
     try {
-      if (url.startsWith("blob:") || url.startsWith("data:")) {
-        return await new Promise((resolve) => {
+      const probe = document.createElement("canvas");
+      probe.width = 1;
+      probe.height = 1;
+      const pctx = probe.getContext("2d");
+      pctx.drawImage(img, 0, 0, 1, 1);
+      pctx.getImageData(0, 0, 1, 1);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function loadCorsSafeImage(url) {
+    if (!url || typeof Image === "undefined") return null;
+    if (IMAGE_CACHE.has(url)) {
+      return IMAGE_CACHE.get(url);
+    }
+    if (INFLIGHT_IMAGE_LOADS.has(url)) {
+      return INFLIGHT_IMAGE_LOADS.get(url);
+    }
+
+    const loaderPromise = (async () => {
+      try {
+        if (url.startsWith("blob:") || url.startsWith("data:")) {
+          const localImg = await new Promise((resolve) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => resolve(null);
+            img.src = url;
+          });
+          if (localImg) cacheDecodedImage(url, localImg);
+          return localImg;
+        }
+
+        // Primary CORS-safe fetch (no-referrer ensures Google OAuth lh3.googleusercontent.com avatars succeed)
+        if (typeof fetch === "function") {
+          try {
+            const res = await fetch(url, { mode: "cors", referrerPolicy: "no-referrer" });
+            if (res.ok) {
+              const blob = await res.blob();
+              const objUrl = URL.createObjectURL(blob);
+              const fetchedImg = await new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                  URL.revokeObjectURL(objUrl);
+                  resolve(img);
+                };
+                img.onerror = () => {
+                  URL.revokeObjectURL(objUrl);
+                  resolve(null);
+                };
+                img.src = objUrl;
+              });
+              if (fetchedImg) {
+                cacheDecodedImage(url, fetchedImg);
+                return fetchedImg;
+              }
+            }
+          } catch (_) {
+            // Fall through to anonymous HTMLImageElement loader below
+          }
+        }
+
+        // Fallback anonymous Image element with taint verification
+        const anonImg = await new Promise((resolve) => {
           const img = new Image();
+          img.crossOrigin = "anonymous";
+          img.referrerPolicy = "no-referrer";
           img.onload = () => resolve(img);
           img.onerror = () => resolve(null);
           img.src = url;
         });
+        if (anonImg && isImageTaintFree(anonImg)) {
+          cacheDecodedImage(url, anonImg);
+          return anonImg;
+        }
+        return null;
+      } catch (_) {
+        return null;
+      } finally {
+        INFLIGHT_IMAGE_LOADS.delete(url);
       }
-      const res = await fetch(url, { mode: "cors" });
-      if (!res.ok) return null;
-      const blob = await res.blob();
-      const objUrl = URL.createObjectURL(blob);
-      return await new Promise((resolve) => {
-        const img = new Image();
-        img.onload = () => {
-          URL.revokeObjectURL(objUrl);
-          resolve(img);
-        };
-        img.onerror = () => {
-          URL.revokeObjectURL(objUrl);
-          resolve(null);
-        };
-        img.src = objUrl;
-      });
-    } catch (_) {
-      return null;
-    }
+    })();
+
+    INFLIGHT_IMAGE_LOADS.set(url, loaderPromise);
+    return loaderPromise;
   }
 
   function drawCoverImage(ctx, img, dx, dy, dw, dh) {
@@ -351,16 +430,32 @@
     return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
   }
 
-  async function renderStoryToCanvas(canvas, spec = {}) {
+  async function renderStoryToCanvas(canvas, spec = {}, options = {}) {
     if (!canvas) throw new Error("Elemen canvas tidak ditemukan.");
-    canvas.width = CANVAS_W;
-    canvas.height = CANVAS_H;
+    const rawScale = Number(options?.previewScale);
+    const scale = Number.isFinite(rawScale) && rawScale > 0 ? Math.min(1, Math.max(0.25, rawScale)) : 1;
+    const targetW = Math.round(CANVAS_W * scale);
+    const targetH = Math.round(CANVAS_H * scale);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
     const ctx = canvas.getContext("2d");
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
     const templateType = String(spec.templateType || "TEXT_STATUS").toUpperCase();
     const theme = THEMES[spec.themeKey] || THEMES.emerald_mint;
     const payload = spec.payload || {};
     const author = spec.author || {};
+    const showProfileHeader =
+      spec.showProfileHeader !== undefined
+        ? Boolean(spec.showProfileHeader)
+        : payload.showProfileHeader !== false;
+    const showWatermark =
+      spec.showWatermark !== undefined
+        ? Boolean(spec.showWatermark)
+        : payload.showWatermark !== false;
     const fontStack = "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif";
 
     // 1. Base Gradient Background
@@ -405,57 +500,95 @@
     const fgSecondary = isPhoto ? "#d1fae5" : theme.textSecondary;
     const fgMuted = isPhoto ? "rgba(255,255,255,0.78)" : theme.textMuted;
 
-    // 2. Top Header Pill (Author @username + Template Badge)
+    // 2. Top Header Pill (Author Avatar + @username + Template Badge) — Optional Toggle
     const authorHandle = author.username ? `@${author.username}` : "@pengguna";
     const tplLabel = TEMPLATE_LABELS[templateType] || "DuitKu Story";
+    if (showProfileHeader) {
+      const avatarSrc = author.avatarUrl || payload.avatarUrl || "";
+      const headerAvatarImg = avatarSrc ? await loadCorsSafeImage(avatarSrc) : null;
+
+      ctx.save();
+      drawRoundedRect(ctx, 76, 92, CANVAS_W - 152, 102, 51);
+      ctx.fillStyle = isPhoto ? "rgba(15, 23, 42, 0.52)" : theme.cardBg;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = isPhoto ? "rgba(255,255,255,0.22)" : theme.cardBorder;
+      ctx.stroke();
+
+      // Mini avatar circle (renders actual profile photo when available, otherwise initials)
+      if (headerAvatarImg) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(132, 143, 33, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.clip();
+        drawCoverImage(ctx, headerAvatarImg, 132 - 33, 143 - 33, 66, 66);
+        ctx.restore();
+
+        ctx.beginPath();
+        ctx.arc(132, 143, 33.5, 0, Math.PI * 2);
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = theme.accent;
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(132, 143, 33, 0, Math.PI * 2);
+        ctx.fillStyle = theme.accent;
+        ctx.fill();
+        ctx.fillStyle = theme.accentText;
+        ctx.font = `700 24px ${fontStack}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(getInitials(author.displayName || authorHandle), 132, 144);
+      }
+
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = fgPrimary;
+      ctx.font = `700 30px ${fontStack}`;
+      ctx.fillText(
+        String(author.displayName || "Pengguna DuitKu").slice(0, 22),
+        182,
+        135
+      );
+      ctx.fillStyle = fgMuted;
+      ctx.font = `600 23px ${fontStack}`;
+      ctx.fillText(
+        author.verifiedRole ? `${authorHandle} • Terverifikasi` : authorHandle,
+        182,
+        166
+      );
+
+      // Right template pill
+      ctx.font = `700 22px ${fontStack}`;
+      const pillW = Math.min(280, ctx.measureText(tplLabel.toUpperCase()).width + 48);
+      drawRoundedRect(ctx, CANVAS_W - 104 - pillW, 117, pillW, 52, 26);
+      ctx.fillStyle = theme.accent;
+      ctx.fill();
+      ctx.fillStyle = theme.accentText;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(tplLabel.toUpperCase(), CANVAS_W - 104 - pillW / 2, 143);
+      ctx.restore();
+    }
+
+    // 3. Template-Specific Body Content (optically balanced when header/watermark toggled off)
+    const bodyOffsetY = isPhoto
+      ? !showWatermark
+        ? 44
+        : 0
+      : showProfileHeader && showWatermark
+      ? 0
+      : !showProfileHeader && showWatermark
+      ? -36
+      : showProfileHeader && !showWatermark
+      ? 24
+      : 14;
+
     ctx.save();
-    drawRoundedRect(ctx, 76, 92, CANVAS_W - 152, 102, 51);
-    ctx.fillStyle = isPhoto ? "rgba(15, 23, 42, 0.52)" : theme.cardBg;
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = isPhoto ? "rgba(255,255,255,0.22)" : theme.cardBorder;
-    ctx.stroke();
-
-    // Mini avatar circle
-    ctx.beginPath();
-    ctx.arc(132, 143, 33, 0, Math.PI * 2);
-    ctx.fillStyle = theme.accent;
-    ctx.fill();
-    ctx.fillStyle = theme.accentText;
-    ctx.font = `700 24px ${fontStack}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(getInitials(author.displayName || authorHandle), 132, 144);
-
-    ctx.textAlign = "left";
-    ctx.fillStyle = fgPrimary;
-    ctx.font = `700 30px ${fontStack}`;
-    ctx.fillText(
-      String(author.displayName || "Pengguna DuitKu").slice(0, 22),
-      182,
-      129
-    );
-    ctx.fillStyle = fgMuted;
-    ctx.font = `600 23px ${fontStack}`;
-    ctx.fillText(
-      author.verifiedRole ? `${authorHandle} • Terverifikasi` : authorHandle,
-      182,
-      162
-    );
-
-    // Right template pill
-    ctx.font = `700 22px ${fontStack}`;
-    const pillW = Math.min(280, ctx.measureText(tplLabel.toUpperCase()).width + 48);
-    drawRoundedRect(ctx, CANVAS_W - 104 - pillW, 117, pillW, 52, 26);
-    ctx.fillStyle = theme.accent;
-    ctx.fill();
-    ctx.fillStyle = theme.accentText;
-    ctx.textAlign = "center";
-    ctx.fillText(tplLabel.toUpperCase(), CANVAS_W - 104 - pillW / 2, 144);
-    ctx.restore();
-
-    // 3. Template-Specific Body Content
-    ctx.save();
+    if (bodyOffsetY !== 0) {
+      ctx.translate(0, bodyOffsetY);
+    }
     if (templateType === "EXPENSE_RECAP") {
       drawRoundedRect(ctx, 76, 260, CANVAS_W - 152, 1380, 56);
       ctx.fillStyle = theme.cardBg;
@@ -886,13 +1019,15 @@
     }
     ctx.restore();
 
-    // 4. Crisp Footer Brand Watermark
-    ctx.save();
-    ctx.textAlign = "center";
-    ctx.fillStyle = fgMuted;
-    ctx.font = `700 26px ${fontStack}`;
-    ctx.fillText("DuitKu • Pencatat Keuangan & Jejaring Privat E2EE", CANVAS_W / 2, 1824);
-    ctx.restore();
+    // 4. Crisp Footer Brand Watermark — Optional Toggle
+    if (showWatermark) {
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.fillStyle = fgMuted;
+      ctx.font = `700 26px ${fontStack}`;
+      ctx.fillText("DuitKu • Pencatat Keuangan & Jejaring Privat E2EE", CANVAS_W / 2, 1824);
+      ctx.restore();
+    }
 
     return canvas;
   }
@@ -1100,6 +1235,7 @@
     formatRupiah,
     computeExpenseRecap,
     renderStoryToCanvas,
+    evictCachedImage,
     compressStoryPhotoFile,
     buildShareCaption,
     exportAndShareStoryCard
