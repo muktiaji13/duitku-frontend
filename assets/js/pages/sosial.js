@@ -78,6 +78,24 @@
     return `<div class="${sizeCls} rounded-full bg-primary-container text-secondary-container flex items-center justify-center shrink-0"><span class="material-symbols-outlined ${iconSize}">person</span></div>`;
   }
 
+  function renderChatBadge() {
+    const st = DuitKu.loadState();
+    const chatCount =
+      Math.max(0, Number(st?.socialSummary?.unreadChatCount) || 0) +
+      Math.max(0, Number(st?.socialSummary?.pendingChatRequests) || 0);
+    const toChatBadge = document.getElementById("social-to-chat-badge");
+    if (toChatBadge) {
+      if (chatCount > 0) {
+        toChatBadge.textContent = String(chatCount);
+        toChatBadge.classList.remove("hidden");
+        toChatBadge.classList.add("inline-flex");
+      } else {
+        toChatBadge.classList.add("hidden");
+        toChatBadge.classList.remove("inline-flex");
+      }
+    }
+  }
+
   function renderHeroSummary() {
     if (!myBundle) return;
     const esc = DuitKu.escapeHtml;
@@ -120,21 +138,7 @@
       }
     }
 
-    const st = DuitKu.loadState();
-    const chatCount =
-      Math.max(0, Number(st?.socialSummary?.unreadChatCount) || 0) +
-      Math.max(0, Number(st?.socialSummary?.pendingChatRequests) || 0);
-    const toChatBadge = document.getElementById("social-to-chat-badge");
-    if (toChatBadge) {
-      if (chatCount > 0) {
-        toChatBadge.textContent = String(chatCount);
-        toChatBadge.classList.remove("hidden");
-        toChatBadge.classList.add("inline-flex");
-      } else {
-        toChatBadge.classList.add("hidden");
-        toChatBadge.classList.remove("inline-flex");
-      }
-    }
+    renderChatBadge();
 
     // Populate settings forms
     const unameIn = document.getElementById("input-social-username");
@@ -2030,6 +2034,9 @@
     });
 
     hydrateInstantSocialSnapshot();
+
+    // Badge counts live in the synced app state, which can land AFTER the first render.
+    window.addEventListener("duitku:state-updated", renderChatBadge);
 
     const params = new URLSearchParams(location.search);
     const createTpl = params.get("createStory");

@@ -1969,6 +1969,10 @@
   document.addEventListener("DOMContentLoaded", async () => {
     DuitKu.renderAppShell({ activePage: "chat", pageTitle: "Chat Privat" });
 
+    // Badge counts (pending follow requests) live in the synced app state, which can land AFTER the
+    // first list render. Without this the badge stayed stale/0 depending on request timing.
+    window.addEventListener("duitku:state-updated", () => updateBadges());
+
     // Sub-tab buttons
     document.querySelectorAll(".chat-subtab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
