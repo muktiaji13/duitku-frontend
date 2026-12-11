@@ -11,12 +11,12 @@
     DuitKu.form.clearFieldError(catInput);
 
     document.querySelectorAll(".category-btn").forEach((btn) => {
-      btn.classList.remove("bg-primary", "text-on-primary");
-      btn.classList.add("bg-surface-container-low", "text-on-surface");
+      btn.classList.remove("bg-primary", "hover:bg-primary", "text-on-primary");
+      btn.classList.add("bg-surface-container-low", "hover:bg-surface-container", "text-on-surface");
     });
     if (element) {
-      element.classList.remove("bg-surface-container-low", "text-on-surface");
-      element.classList.add("bg-primary", "text-on-primary");
+      element.classList.remove("bg-surface-container-low", "hover:bg-surface-container", "text-on-surface");
+      element.classList.add("bg-primary", "hover:bg-primary", "text-on-primary");
     }
 
     const label = document.getElementById("selectedCategoryName");
@@ -42,8 +42,8 @@
     catLabel.className = "font-label-sm text-label-sm text-primary font-semibold";
 
     document.querySelectorAll(".category-btn").forEach((btn) => {
-      btn.classList.remove("bg-primary", "text-on-primary");
-      btn.classList.add("bg-surface-container-low", "text-on-surface");
+      btn.classList.remove("bg-primary", "hover:bg-primary", "text-on-primary");
+      btn.classList.add("bg-surface-container-low", "hover:bg-surface-container", "text-on-surface");
     });
 
     if (type === "expense") {

@@ -10,7 +10,7 @@
   const PROD_API_URL = "https://api-duitku.mukutist.my.id";
   const PROD_WEB_HOST = "duitku.mukutist.my.id";
   const CUSTOM_API_KEY = "duitku_custom_api_base_v1";
-  const APP_VERSION = global.DUITKU_APP_VERSION || "2.3.4";
+  const APP_VERSION = global.DUITKU_APP_VERSION || "2.3.5";
 
   function detectCordova() {
     if (typeof global.__DUITKU_FORCE_CORDOVA === "boolean") {
